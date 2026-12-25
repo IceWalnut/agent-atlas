@@ -1,0 +1,56 @@
+project: Agent Atlas
+goal: 让负责人一眼看懂 AI 开发到了哪里、还缺什么证据。
+next: 先试用路线图，再验证多项目加载和文件刷新。
+stages:
+  - id: M0
+    title: 需求与技术选型
+    status: implemented
+    dependsOn: []
+    outcome: 确定第一版范围与本地数据流
+    acceptance: 负责人确认五个视图的优先级和暂缓范围。
+    evidence: docs/requirements.md · docs/architecture.md
+  - id: M1
+    title: 项目加载
+    status: in_progress
+    dependsOn: [M0]
+    outcome: 从 WSL 和 Windows 挂载盘读取项目
+    acceptance: 可切换两个本地项目，缺少配置时仍可读 README。
+    note: 已接入本仓库，尚无多项目切换。
+  - id: M2
+    title: 路线图
+    status: implemented
+    dependsOn: [M1]
+    outcome: 阅读依赖、当前状态和验收条件
+    acceptance: 可查看并行分支、识别错误依赖，并在修改计划后看到刷新。
+    note: 单项目原型已实现，待真实项目试用。
+    evidence: 本仓库已用 Chromium 验证键盘切换、错误依赖提示和修复后自动恢复。
+  - id: M3
+    title: 架构图
+    status: planned
+    dependsOn: [M2]
+    outcome: 从系统全貌进入具体模块
+    acceptance: 可以缩放、展开模块，区分数据流与依赖并定位来源。
+  - id: M4
+    title: 文档阅读
+    status: planned
+    dependsOn: [M2]
+    outcome: 在工作台阅读 Markdown 和 Mermaid
+    acceptance: 从阶段进入指定段落，断链不影响其余正文。
+  - id: M5
+    title: 项目总览
+    status: planned
+    dependsOn: [M3, M4]
+    outcome: 汇总当前工作、阻塞和待决策事项
+    acceptance: 首次打开的读者能在 30 秒内说出目标、现状和下一步。
+  - id: M6
+    title: T3 运行状态
+    status: planned
+    dependsOn: [M2]
+    outcome: 只读关联 Thread 和 Agent
+    acceptance: 可返回原对话，断开连接不会改写阶段状态。
+  - id: M7
+    title: 真实项目试用
+    status: planned
+    dependsOn: [M5, M6]
+    outcome: 用长计划检查跨项目体验
+    acceptance: 能说明并行任务和验收依据，记录仍需翻对话的地方。
