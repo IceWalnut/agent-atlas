@@ -1,6 +1,6 @@
 project: Agent Atlas
 goal: 让负责人一眼看懂 AI 开发到了哪里、还缺什么证据。
-next: 先试用路线图，再验证多项目加载和文件刷新。
+next: 用第二个项目的真实计划试用路线图，检查长计划和并行分支的可读性。
 stages:
   - id: M0
     title: 需求与技术选型
@@ -11,18 +11,19 @@ stages:
     evidence: docs/requirements.md · docs/architecture.md
   - id: M1
     title: 项目加载
-    status: in_progress
+    status: implemented
     dependsOn: [M0]
     outcome: 从 WSL 和 Windows 挂载盘读取项目
     acceptance: 可切换两个本地项目，缺少配置时仍可读 README。
-    note: 已接入本仓库，尚无多项目切换。
+    note: 多项目功能已实现。前置阶段 M0 尚待确认，暂不标为已验证。
+    evidence: Chromium 实测 WSL 仓库与 D 盘临时项目切换、README 回退、文档选择和错误配置自动恢复。
   - id: M2
     title: 路线图
     status: implemented
     dependsOn: [M1]
     outcome: 阅读依赖、当前状态和验收条件
     acceptance: 可查看并行分支、识别错误依赖，并在修改计划后看到刷新。
-    note: 单项目原型已实现，待真实项目试用。
+    note: 路线图已支持多项目，待真实长计划试用。
     evidence: 本仓库已用 Chromium 验证键盘切换、错误依赖提示和修复后自动恢复。
   - id: M3
     title: 架构图

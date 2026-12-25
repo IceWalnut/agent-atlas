@@ -1,8 +1,8 @@
+import { Projects } from './projects.tsx'
 import { useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MapIcon, Network, List, Search, PanelLeft, PanelRight, X, CalendarDays, BadgeCheck, PackageCheck, OctagonAlert, ClipboardClock, Activity, ClipboardCheck, Lightbulb, Files, ArrowUpRight, Flag, FileText, Layers, ChevronRight, GitBranch, type LucideIcon } from 'lucide-react'
 import '@fontsource-variable/inter'
-import source from '../.atlas/roadmap.yaml?raw'
 import { readRoadmap, type Roadmap, type Stage } from './roadmap.ts'
 import './style.css'
 
@@ -58,7 +58,7 @@ function Connections({ stages }: { stages: Stage[] }): ReactElement {
     <marker id="arrow" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#a1a8b5"/></marker>
   </defs>{paths.map((d, i) => <path key={i} d={d} stroke="#a1a8b5" strokeWidth="1.3" fill="none" markerEnd="url(#arrow)"/>)}</svg>
 }
-function Board({ plan }: { plan: Roadmap }): ReactElement {
+function Board({ plan, controls }: { plan: Roadmap, controls?: ReactElement }): ReactElement {
   const [selection, setSelection] = useState<string>()
   const [filter, setFilter] = useState<Status>()
   const [query, setQuery] = useState('')
@@ -122,7 +122,7 @@ function Board({ plan }: { plan: Roadmap }): ReactElement {
       </nav></>}
     <div className="workspace">
       <header><button aria-label="切换菜单" onClick={() => setSidebar(!sidebar)}><PanelLeft/></button>
-        <span>{plan.project}</span><ChevronRight/>路线图
+        {controls ?? <><span>{plan.project}</span><ChevronRight/>路线图</>}
         <button aria-label="切换详情" aria-pressed={details} onClick={() => setDetails(!details)}><PanelRight/></button>
       </header>
       <div className="body"><main>
@@ -184,7 +184,11 @@ function render(text: string): void {
   }
   root.render(<Board plan={plan}/>)
 }
-render(source)
-if (import.meta.hot) import.meta.hot.accept('../.atlas/roadmap.yaml?raw', updated => {
-  if (updated) render(updated.default)
-})
+if (import.meta.env.DEV) {
+  root.render(<Projects renderBoard={(plan, controls) => <Board plan={plan} controls={controls}/>}/>)
+} else {
+  const files: Record<string, string> = import.meta.glob('../.atlas/roadmap.yaml', {
+    query: '?raw', import: 'default', eager: true
+  })
+  render(files['../.atlas/roadmap.yaml'] ?? '')
+}

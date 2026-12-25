@@ -22,7 +22,7 @@ nav { width:216px; background:linear-gradient(#edf2fb,#f5f6fa 55%); border-right
 nav .chosen { color:#2152b1; background:#dae6ff; font-weight:600 }
 nav .chosen small { color:white; background:#3867d3; border-radius:12px; padding:0 6px }
 nav>button { padding:8px 10px; margin-bottom:1px; font-size:13px }
-nav small,.brand button,header button:last-child,.top button,aside>button svg:last-child { margin-left:auto }
+nav small,.brand button,header>button:last-child,.top button,aside>button svg:last-child { margin-left:auto }
 footer { margin-top:auto; padding:18px 9px }
 .workspace { flex:1; min-width:0 }
 header { border-bottom:1px solid var(--line); height:56px; padding:0 18px; font-size:13px; font-weight:550 }
@@ -125,4 +125,33 @@ pre { white-space:pre-wrap }
   .columns span:first-child,.list small { width:44px }
   input { width:90px }
   .tile { padding:13px 10px }
+}
+.projectTools,.dialogTitle,.projectRow,dialog form div { display:flex; align-items:center; gap:6px; min-width:0 }
+.projectTools button { flex:none }
+.projectTools .picker { background:#eff4ff; color:#2751a9; flex:0 1 auto }
+.picker span { color:inherit; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+dialog { width:min(480px,94vw); border:1px solid var(--line); border-radius:16px; color:var(--ink); padding:20px; box-shadow:0 16px 80px #13284e30 }
+dialog::backdrop { background:#16274642; backdrop-filter:blur(3px) }
+.dialogTitle { justify-content:space-between; font-size:18px; font-weight:650; margin-bottom:12px }
+.projectRow>button:first-child { flex:1; padding:12px; gap:12px }
+.projectRow small { display:block; margin-top:2px; font-weight:400 }
+.projectRow>button:first-child svg { color:#3963d4 }
+.projectRow span { flex:1; overflow-wrap:anywhere }
+dialog form { border-top:1px solid var(--line); padding-top:14px; margin-top:12px }
+dialog label { padding:0; border:0; margin-bottom:8px }
+dialog input { flex:1; padding:9px; border:1px solid #ced6e4; border-radius:7px }
+dialog input:focus { border-color:#3963d4 }
+dialog form button { background:#295bda; color:white; padding:9px 12px }
+dialog form button:hover { background:#1845b5 }
+button:disabled { cursor:default; opacity:.55 }
+dialog p { font-size:12px; font-weight:400; overflow-wrap:anywhere }
+[role=alert] { color:#aa3240; overflow-wrap:anywhere }
+.reader main { max-width:990px; overflow-wrap:anywhere }
+.reader select { width:100%; margin:20px 0 0; padding:10px; font:inherit; border:1px solid #dce3ee; border-radius:8px; background:#f3f7ff }
+.markdown { font:14px/1.85 ui-monospace,monospace; padding:18px; border:1px solid var(--line); border-radius:10px }
+@media(max-width:550px) {
+  header { padding:0 6px; gap:2px }
+  .projectTools { gap:2px }
+  .projectTools button { gap:5px }
+  dialog { padding:14px }
 }
