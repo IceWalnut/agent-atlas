@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises'
@@ -44,4 +45,23 @@ test('跨线验收只写一个源文件，交接前禁止越过依赖，单线�
   await approve('main/M1')
   await assert.rejects(reviewState(root,'../M1'))
   await assert.rejects(reviewState(root,'M1'))
+})
+
+test('Skill 必须选线，重复编号只更新目标工作线',async t => {
+  const root:string = await mkdtemp(join(tmpdir(),'atlas-skill-lines-'))
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  const dir:string = join(root,'.atlas')
+  await mkdir(join(dir,'workstreams/skin'),{recursive:true})
+  await writeFile(join(dir,'roadmap.yaml'),data)
+  await writeFile(join(dir,'workstreams/skin/roadmap.yaml'),data)
+  await writeFile(join(dir,'project.yaml'),manifest)
+  const run = (name:string,...args:string[]):string => execFileSync(process.execPath,
+    ['skills/agent-atlas/scripts/atlas.ts',name,root,...args],{encoding:'utf8',stdio:'pipe'})
+  const {revision} = JSON.parse(run('check','--stream','skin'))
+  const patch:string = JSON.stringify({project:'Demo',stage:'M1',revision,next:'new goal'})
+  assert.throws(()=>run('sync',patch,'--apply'),/必须指定/)
+  assert.throws(()=>run('sync','--stream','main',patch,'--apply'),/版本/)
+  run('sync','--stream','skin',patch,'--apply')
+  assert.equal(await readFile(join(dir,'roadmap.yaml'),'utf8'),data)
+  assert.equal(JSON.parse(run('check','--stream','skin')).next,'new goal')
 })

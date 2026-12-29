@@ -104,5 +104,5 @@ stages:
       - {id: M8.4, title: 工作线主对话, status: planned}
       - {id: M8.5, title: 全局与局部验收, status: planned}
       - {id: M8.6, title: 跨线依赖图, status: planned}
-      - {id: M8.7, title: Skill 分线同步, status: planned}
+      - {id: M8.7, title: Skill 分线同步, status: implemented}
       - {id: M8.8, title: Character Creator 迁移验证, status: planned}

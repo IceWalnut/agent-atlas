@@ -23,6 +23,19 @@ node "$ATLAS" check "$ROOT"
 - 首次接入且已获授权时按 [数据约定](references/roadmap.md) 新建最小路线图，先确认没有现有文件。需要登记到本机时用 Atlas 的「添加已有目录」，或在已启动的本机 Atlas 服务上按该文档登记。已有项目不重复登记。
 - 有 Mycelium 的项目先按项目规则读取最新 current.md、实施计划、验证结果及交接记录。Character Creator 的工作项位于 Godot 仓库的 kb/work 下。技术适配和用户视觉验收是不同节点，按最新计划区分。
 
+## 多工作线
+
+若 check 返回 streams，先按工作项、交付物和分工选择唯一工作线。全局输出使用 工作线/阶段，写入时用局部阶段编号。无法确定归属时只读。不要把其他线的工作写进主线或替换全局 next。文件位置与交接规则见 [数据约定](references/roadmap.md)。
+
+```bash
+node "$ATLAS" check "$ROOT" --stream "$STREAM"
+node "$ATLAS" sync "$ROOT" --stream "$STREAM" "$PATCH_JSON"
+node "$ATLAS" sync "$ROOT" --stream "$STREAM" "$PATCH_JSON" --apply
+node "$ATLAS" check "$ROOT" --stream "$STREAM"
+```
+
+使用该线返回的 revision，仅同步该线。Character Creator 的角色编辑与运行时用 main，F1.0 皮肤库研究和后续样本用 skin-assets。即使旧交接文档只写了 F1.0，也先检查工作线。保留历史材料，不能将待确认提案当作已验收。不同线可独立更新，跨线依赖只在明确要求改变交接约定时调整。
+
 ## 同步一次有意义的变化
 
 1. 读取目标阶段、依赖、子任务、最近返工意见和实际证据。比较交接记录与产物，Thread 结束、代码提交和用户接受是三件事。没有变化就不写。

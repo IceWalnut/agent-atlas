@@ -42,3 +42,7 @@ curl --fail-with-body -H "Origin: $URL" -H 'X-Atlas: local' --data-binary "$ROOT
 ```
 
 新建或变更路线图后运行 check，并核对实际项目的阶段与材料。若服务未运行，区分文件已就绪和项目已登记。
+
+## 工作线
+
+有 .atlas/project.yaml 时按 streams 中的 id 选线。main 使用原 .atlas/roadmap.yaml，其他线使用 .atlas/workstreams/<id>/roadmap.yaml。各文件 project 一致，goal 和 next 独立。artifacts 始终相对项目根，不能相对工作线配置目录。跨线关系见 .atlas/dependencies.yaml。soft 引用只提供协作信息。hard 由上游里程碑验收解除，指定 toTask 时允许先做下游的其他工作，但下游里程碑验收仍需上游通过。

@@ -32,6 +32,7 @@ export function compose(config:string, dependencies:string, lines:Line[]):string
     const line:Line | undefined = lines.find(row => row.id === entry.id)
     if (!line || streams.some(item => item.id === entry.id)) throw Error('工作线缺失或重复：' + entry.id)
     const local = localSchema.parse(parse(line.source))
+    if (local.project !== manifest.project) throw Error(entry.id + ' 的 project 与项目清单不符')
     streams.push({...entry,goal:local.goal,next:local.next})
     for (const stage of local.stages) {
       if ([stage.id,...stage.dependsOn].some(key => key.includes('/'))) throw Error('工作线内的阶段编号不能含 /')

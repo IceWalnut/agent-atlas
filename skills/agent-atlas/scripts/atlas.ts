@@ -5,11 +5,11 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseDocument } from 'yaml'
 import { z } from 'zod'
-import { artifact, readRoadmap, readiness, type Stage, type Roadmap } from '../../../src/roadmap.ts'
-import { confined, localPath, readText, registry } from '../../../server/projects.ts'
+import { artifact, readRoadmap, stageStates, type Stage, type Roadmap } from '../../../src/roadmap.ts'
+import { atlasFile, workspace, compose, type Line } from '../../../server/workstreams.ts'
+import { localPath, registry } from '../../../server/projects.ts'
 import { inspectArtifact } from '../../../server/reviews.ts'
 
-const filename = '.atlas/roadmap.yaml'
 const text = z.string().trim().min(1)
 const progress = z.enum(['planned','in_progress','implemented','blocked','needs_review'])
 const patch = z.strictObject({
@@ -23,9 +23,8 @@ function digest(input:string):string {
   return createHash('sha256').update(input).digest('hex')
 }
 
-async function sourceAt(root:string):Promise<string> {
-  if (await confined(root,filename) !== join(root,filename)) throw Error('路线图不能通过符号链接写入')
-  return readText(root,filename)
+function version(line:Line):string {
+  return digest(line.id === 'main' ? line.source : line.id+'\0'+line.source)
 }
 
 async function problems(root:string, stage:Stage):Promise<string[]> {
@@ -38,20 +37,27 @@ async function problems(root:string, stage:Stage):Promise<string[]> {
   return errors
 }
 
-async function check(root:string, plan:Roadmap, revision:string):Promise<void> {
-  const states = readiness(plan.stages)
+async function check(root:string, plan:Roadmap, lines:Line[], stream?:string):Promise<void> {
+  const states = stageStates(plan)
+  const selected:Line | undefined = lines.find(line => line.id === stream)
+  const summary = plan.streams?.find(line => line.id === stream)
   const stages: {id:string,title:string,status:string,waitingFor:string[],issues:string[]}[] = []
   for (const stage of plan.stages) {
+    if (summary && !stage.id.startsWith(summary.id+'/')) continue
     const issues:string[] = await problems(root,stage)
     if (issues.length) process.exitCode = 1
-    stages.push({id:stage.id,title:stage.title,...states.get(stage.id)!,issues})
+    stages.push({id:summary ? stage.id.slice(summary.id.length+1) : stage.id,title:stage.title,...states.get(stage.id)!,issues})
   }
-  console.log(JSON.stringify({root,project:plan.project,revision,next:plan.next,stages},null,2))
+  console.log(JSON.stringify({root,project:plan.project,stream,
+    streams:plan.streams?.map(line => ({id:line.id,name:line.name,next:line.next})),
+    revision:selected ? version(selected) : undefined,next:summary?.next ?? plan.next,stages},null,2))
 }
 
-async function sync(root:string,source:string,plan:Roadmap,json:string,apply:boolean):Promise<void> {
+async function sync(root:string,line:Line,data:Awaited<ReturnType<typeof workspace>>,json:string,apply:boolean):Promise<void> {
+  const {filename,source} = line
+  const plan:Roadmap = readRoadmap(source,'display')
   const change = patch.parse(JSON.parse(json))
-  if (change.project !== plan.project || change.revision !== digest(source)) throw Error('项目或版本不一致，重新 check 并核对最新进度')
+  if (change.project !== plan.project || change.revision !== version(line)) throw Error('项目或版本不一致，重新 check 并核对最新进度')
   const index:number = plan.stages.findIndex(s => s.id === change.stage)
   const before:Stage | undefined = plan.stages[index]
   if (!before) throw Error('不存在的阶段 ' + change.stage)
@@ -85,27 +91,35 @@ async function sync(root:string,source:string,plan:Roadmap,json:string,apply:boo
   const updated:string = source.includes('\r\n') ? output.replaceAll('\n','\r\n') : output
   if (Buffer.byteLength(updated) > 2097152) throw Error('路线图超过 2 MiB')
   const result:Roadmap = readRoadmap(updated,'display')
+  if (data.multi) compose(data.config,data.dependencies,data.lines.map(row => row.id === line.id ? {...row,source:updated} : row))
   const after:Stage = result.stages[index]
   const errors:string[] = await problems(root,after)
   if (errors.length) throw Error(errors.join('\n'))
   if (JSON.stringify(plan.stages) === JSON.stringify(result.stages) && plan.next === result.next) throw Error('没有进度变化')
-  const summary = {root,stage:before.id,from:before.status,to:after.status,next:result.next,
+  const summary = {root,stream:line.id,stage:before.id,from:before.status,to:after.status,next:result.next,
     note:after.note,evidence:after.evidence,tasks:change.tasks,addArtifacts:change.addArtifacts}
   if (!apply) { console.log(JSON.stringify({preview:true,...summary},null,2)); return }
   const target:string = join(root,filename)
   const temporary:string = target + '.' + randomUUID()
   await writeFile(temporary,updated,{flag:'wx',mode:(await lstat(target)).mode})
   try {
-    if (await sourceAt(root) !== source) throw Error('写入前路线图已变化，停止同步')
+    if (await atlasFile(root,filename) !== source) throw Error('写入前路线图已变化，停止同步')
     await rename(temporary,target)
   } catch (error) {
     await unlink(temporary)
     throw error
   }
-  console.log(JSON.stringify({applied:true,...summary,revision:digest(updated)},null,2))
+  console.log(JSON.stringify({applied:true,...summary,revision:version({...line,source:updated})},null,2))
 }
 
 async function main(args:string[]):Promise<void> {
+  const at:number = args.indexOf('--stream')
+  let requested:string | undefined
+  if (at >= 0) {
+    requested = args[at+1]
+    if (!requested) throw Error('--stream 需要指定工作线')
+    args.splice(at,2)
+  }
   const [command,path,json,flag] = args
   if (command === 'list' && args.length === 1) {
     const home:string = fileURLToPath(new URL('../../../',import.meta.url))
@@ -115,13 +129,18 @@ async function main(args:string[]):Promise<void> {
   }
   if (!path || !((command === 'check' && args.length === 2) ||
     (command === 'sync' && (args.length === 3 || (args.length === 4 && flag === '--apply'))))) {
-    throw Error('用法：atlas.ts list | check ROOT | sync ROOT JSON [--apply]')
+    throw Error('用法：atlas.ts list | check ROOT [--stream ID] | sync ROOT [--stream ID] JSON [--apply]')
   }
   const root:string = await realpath(localPath(path))
-  const source:string = await sourceAt(root)
-  const plan:Roadmap = readRoadmap(source,'display')
-  if (command === 'check') await check(root,plan,digest(source))
-  else await sync(root,source,plan,json,flag === '--apply')
+  const data = await workspace(root)
+  if (!data.roadmap) throw Error('未找到项目路线图')
+  const plan:Roadmap = readRoadmap(data.roadmap,'display')
+  const stream:string | undefined = requested ?? (data.multi ? undefined : 'main')
+  const line = data.lines.find(row => row.id === stream)
+  if (stream && !line) throw Error('未知工作线：' + stream)
+  if (command === 'check') return check(root,plan,data.lines,stream)
+  if (!line) throw Error('多工作线写入必须指定 --stream ID，请先对该线执行 check')
+  await sync(root,line,data,json,flag === '--apply')
 }
 main(process.argv.slice(2)).catch(error => {
   console.error('Agent Atlas：' + String(error))
