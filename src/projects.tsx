@@ -81,7 +81,7 @@ type RenderBoard = (plan: Roadmap, controls: ReactElement, projectId:string, sav
 export function Projects({ renderBoard }: {renderBoard: RenderBoard}): ReactElement {
   const [projects, setProjects] = useState<Project[]>([])
   const [error, setError] = useState('')
-  const [id, setId] = useState(() => localStorage.getItem('atlas.active') || 'atlas')
+  const [id, setId] = useState(() => new URLSearchParams(location.hash.slice(1)).get('project') || localStorage.getItem('atlas.active') || 'atlas')
   useEffect(() => {
     request(projectsSchema,'').then(setProjects).catch(cause => setError(String(cause)))
   }, [])

@@ -7,7 +7,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactElement } from 'rea
 import { createRoot, type Root } from 'react-dom/client'
 import { MapIcon, Network, List, Search, PanelLeft, PanelRight, X, LockKeyhole, CirclePlay, BadgeCheck, PackageCheck, OctagonAlert, ClipboardClock, Activity, ClipboardCheck, Lightbulb, Files, ArrowUpRight, Flag, FileText, Layers, ChevronRight, GitBranch, type LucideIcon } from 'lucide-react'
 import '@fontsource-variable/inter'
-import { type Readiness, type DisplayStatus, dependencyLayers, type Task, readRoadmap, type Roadmap, type Stage } from './roadmap.ts'
+import { type Readiness, type DisplayStatus, type Task, readRoadmap, type Roadmap, type Stage } from './roadmap.ts'
 import './style.css'
 import './document.css'
 
@@ -65,37 +65,15 @@ function Connections({ stages }: { stages: Task[] }): ReactElement {
     <marker id={arrow} markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#a1a8b5"/></marker>
   </defs>{paths.map((d, i) => <path key={i} d={d} stroke="#a1a8b5" strokeWidth="1.3" fill="none" markerEnd={`url(#${arrow})`}/>)}</svg>
 }
-function TaskGraph({ stage, inherited, close, plan }: { plan:Roadmap, stage: Stage, inherited: string[], close: () => void }): ReactElement {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const tasks = taskStates(plan,stage,inherited)
-  const layers: Task[][] = dependencyLayers(stage.tasks ?? [])
-  useLayoutEffect(() => {
-    const element: HTMLDialogElement = dialog.current!
-    element.showModal()
-    return () => element.close()
-  }, [])
-  return <dialog className="taskGraph" ref={dialog} aria-labelledby="taskTitle"
-    onKeyDown={e => e.stopPropagation()} onClose={close}>
-    <div className="dialogTitle">
-      <button onClick={() => dialog.current?.close()}>← 返回总图</button>
-      <small>{stage.id} · {stage.tasks?.length} 项子任务</small>
-    </div>
-    <h2 id="taskTitle">{stage.title}</h2>
-    <section className="graph"><div className="canvas">
-      <Connections stages={layers.flat()}/>
-      {layers.map((layer, i) => <div className="layer" key={i}>
-        {layer.map(task => <div key={task.id} className="tile" data-tone={tasks.get(task.id)!.status}>
-          <StatusIcon status={tasks.get(task.id)!.status}/><span className="id">{task.id}</span>
-          <small>{labels[tasks.get(task.id)!.status]}</small><strong>{task.title}</strong>
-        </div>)}
-      </div>)}
-    </div></section>
-    <div className="next"><ClipboardCheck/><div><b>阶段验收</b><p>{stage.acceptance}</p></div></div>
-  </dialog>
+const TaskPage = lazy(() => import('./task-page.tsx'))
+
+function taskRoute(project?:string):string | undefined {
+  const params:URLSearchParams = new URLSearchParams(location.hash.slice(1))
+  return params.get('project') === (project ?? 'atlas') ? params.get('tasks') ?? undefined : undefined
 }
 function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?: ReactElement, projectId?:string, saved?:(text:string) => void }): ReactElement {
   const [review, showReview] = useState<string>()
-  const [scope,setScope] = useState('')
+  const [scope,setScope] = useState(() => plan.streams ? streamOf(taskRoute(projectId) ?? '') : '')
   const line = plan.streams?.find(s => s.id === scope)
   const overview:boolean = !!plan.streams && !line && scope !== '*'
   const globalGraph:boolean = !!plan.streams && scope === '*'
@@ -107,19 +85,45 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
     closeMenu()
   }
   const threads = useThreads(projectId,line?.id,!!plan.streams)
-  const [expanded, setExpanded] = useState<string>()
+  const [expanded, setExpanded] = useState<string | undefined>(() => taskRoute(projectId))
+  const origin = useRef<{y:number, x:number, focus:HTMLElement|null}>({y:0,x:0,focus:null})
+  const graphSection = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    function onHistory():void {
+      const task:string | undefined = taskRoute(projectId)
+      setExpanded(task)
+      if (!task) requestAnimationFrame(() => {
+        window.scrollTo(0,origin.current.y)
+        if (graphSection.current) graphSection.current.scrollLeft = origin.current.x
+        origin.current.focus?.focus({preventScroll:true})
+      })
+    }
+    window.addEventListener('popstate',onHistory)
+    return () => window.removeEventListener('popstate',onHistory)
+  },[projectId])
+  function back():void {
+    if (history.state?.atlasTask) history.back()
+    else {
+      history.replaceState(null,'',location.pathname + location.search)
+      setExpanded(undefined)
+    }
+  }
   const parent: Stage | undefined = plan.stages.find(s => s.id === expanded && s.tasks?.length)
   const pending = useRef<number | undefined>(undefined)
   useLayoutEffect(() => () => clearTimeout(pending.current), [])
   function expand(id: string): void {
     clearTimeout(pending.current)
     setSelection(id)
+    origin.current = {y:window.scrollY,x:graphSection.current?.scrollLeft ?? 0,
+      focus:document.activeElement instanceof HTMLElement ? document.activeElement : null}
+    history.pushState({atlasTask:true},'', '#' + new URLSearchParams({project:projectId ?? 'atlas',tasks:id}))
     setExpanded(id)
+    window.scrollTo(0,0)
   }
-  const [selection, setSelection] = useState<string>()
+  const [selection, setSelection] = useState<string | undefined>(expanded)
   const [filter, setFilter] = useState<Status>()
   const [query, setQuery] = useState('')
-  const [graph, setGraph] = useState(false)
+  const [graph, setGraph] = useState(!!expanded)
   const [sidebar, setSidebar] = useState(!matchMedia('(max-width: 980px)').matches)
   const [details, setDetails] = useState(!matchMedia('(max-width: 760px)').matches)
   const stages: Stage[] = plan.layers.flat().filter(belongs)
@@ -203,7 +207,19 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
       </button>
     </div>
   }
-  return <div className="shell" onKeyDown={e => {
+  useLayoutEffect(() => {
+    if (!parent) return
+    function escape(event:KeyboardEvent):void {
+      if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement)) back()
+    }
+    window.addEventListener('keydown',escape)
+    return () => window.removeEventListener('keydown',escape)
+  },[parent])
+  return <>
+    {parent && <Suspense fallback={<p>正在布局子任务…</p>}>
+      <TaskPage stage={parent} plan={plan} inherited={states.get(parent.id)!.waitingFor} labels={labels} back={back}/>
+    </Suspense>}
+    <div className="shell" hidden={!!parent} onKeyDown={e => {
     if (e.key === 'Escape') {
       if (sidebar && matchMedia('(max-width: 980px)').matches) setSidebar(false)
       else setDetails(false)
@@ -211,7 +227,6 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
   }}>
     {review && saved && projectId && <Suspense fallback={<span role="status">加载验收中心…</span>}><ReviewCenter project={projectId} plan={plan} initial={review}
       scope={line?.id} rows={threads.all} saved={saved} close={() => showReview(undefined)}/></Suspense>}
-    {parent && <TaskGraph plan={plan} stage={parent} inherited={states.get(parent.id)!.waitingFor} close={() => setExpanded(undefined)}/>}
     {sidebar && <><button aria-label="收起菜单" className="shade menu" onClick={closeMenu}/>
       <nav>
         <div className="brand"><span><Layers/></span>Agent Atlas<button className="compact" aria-label="关闭菜单" onClick={closeMenu}><X/></button></div>
@@ -267,7 +282,7 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
           <label><Search/><input type="search" placeholder="搜索里程碑" aria-label="搜索里程碑" value={query} onChange={e => setQuery(e.target.value)}/></label>
         </div>
         {(filter || query) && <button className="clear" onClick={reset}>{filter ? labels[filter] : '搜索结果'} · {visible.length}　清除筛选 <X/></button>}
-        <section className={graph ? 'graph' : 'list'}>
+        <section ref={graphSection} className={graph ? 'graph' : 'list'}>
           {!visible.length ? <p>没有匹配的里程碑</p> : graph ? <div className="canvas">
           <Connections stages={visible}/>
           {plan.layers.map((layer, i) => {
@@ -310,7 +325,7 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
       </aside></>}
       </div>
     </div>
-  </div>
+  </div></>
 }
 const root: Root = createRoot(document.getElementById('root')!)
 function render(text: string): void {

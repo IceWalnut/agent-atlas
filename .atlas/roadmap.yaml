@@ -23,7 +23,7 @@ stages:
     dependsOn: [M1]
     outcome: 阅读依赖、当前状态和验收条件
     acceptance: 可查看并行分支、识别错误依赖，并在修改计划后看到刷新。
-    note: 已用 MetaHuman 的 12 个阶段和 P1 子图试用。
+    note: 子任务图已改为独立页面。用 Character Creator F1 的 38 个节点和 77 条依赖复测定位、相邻聚焦、布局切换和返回位置。
     evidence: 本仓库已用 Chromium 验证键盘切换、错误依赖提示和修复后自动恢复。
   - id: M2.5
     title: 多 Agent 执行管理

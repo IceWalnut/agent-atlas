@@ -1,0 +1,46 @@
+.taskPage { display:flex; flex-direction:column; height:100dvh; color:#19283d; background:#fff }
+.taskHeading,.graphTools,.graphTools form,.zoomTools,.taskFooter { display:flex; align-items:center; gap:10px }
+.taskHeading { padding:14px 22px; gap:20px }
+.taskHeading h1 { font-size:19px; letter-spacing:0; margin-top:2px }
+.taskHeading button,.graphTools button[aria-pressed=true] { color:#2257bc; background:#eaf1ff }
+.taskPage button { flex:none; padding:7px 10px; font-size:13px; gap:6px }
+.graphTools { padding:8px 22px; border-block:1px solid var(--line); flex-wrap:wrap; gap:6px }
+.graphTools form,.zoomTools { border:1px solid #dae1ed; border-radius:8px; gap:3px; color:#485875 }
+.graphTools form { padding-left:9px }
+.graphTools input { width:155px; font-size:13px; padding:4px }
+.graphTools form:focus-within { outline:2px solid #5e90f3 }
+.zoomTools {margin-left:auto}
+.taskViewport { flex:1; min-height:0; background:#f5f8fd }
+.taskViewport .react-flow__edges svg { width:1px; height:1px; overflow:visible; stroke-width:initial }
+.taskViewport .react-flow__node.taskNode { padding:0; border:none; border-radius:12px; box-shadow:none; background:transparent; cursor:pointer }
+.taskViewport .react-flow__handle { opacity:0; pointer-events:none }
+.taskFace { text-align:left; height:100%; background:linear-gradient(125deg,var(--wash),white); border:2px solid color-mix(in srgb,var(--accent) 50%,white); border-radius:12px; padding:9px 12px; overflow:hidden }
+.taskFace>div { display:flex; justify-content:space-between; align-items:center; color:var(--accent); line-height:1.2; font-size:13px }
+.taskFace b { font-size:16px }
+.taskFace strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:14px; font-weight:560; line-height:1.45; margin-top:5px }
+.taskNode:hover .taskFace,.taskNode:focus-visible .taskFace,.pickedNode .taskFace { border-color:var(--accent); box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent) }
+.taskNode.mutedNode { opacity:.3 }
+.compactNodes .taskFace { padding:7px 9px }
+.compactNodes .taskFace>div { justify-content:center }
+.compactNodes .taskFace b { font-size:26px }
+.compactNodes .taskFace span { display:none }
+.compactNodes .taskFace strong { display:block; text-align:center; white-space:nowrap; font-size:21px; text-overflow:ellipsis }
+.tinyNodes .taskFace>div { height:100% }
+.tinyNodes .taskFace b { font-size:36px }
+.tinyNodes .taskFace strong { display:none }
+.taskViewport .react-flow__edge-path { vector-effect:non-scaling-stroke }
+.taskFooter { border-top:1px solid var(--line); padding:12px 20px; font-size:13px; flex-wrap:wrap; gap:6px 18px; max-height:19dvh; overflow:auto }
+.taskFooter button { margin-left:auto }
+.upstream { color:#2263dc }
+.downstream { color:#8138c7 }
+@media(max-width:720px) {
+ .taskPage button { padding:6px; font-size:12px }
+ .taskHeading { padding:8px 10px; gap:10px }
+ .taskHeading h1 { font-size:16px }
+ .graphTools { padding:6px 9px; gap:3px }
+ .graphTools form { width:100% }
+ .graphTools input { flex:1; min-width:0 }
+ .zoomTools { gap:0 }
+ .taskFooter { padding:8px 12px }
+ .taskFooter small { display:none }
+}
