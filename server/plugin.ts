@@ -1,3 +1,7 @@
+import { readFile, realpath } from 'node:fs/promises'
+import { artifactBytes, inspectArtifact, reviewState, saveReview } from './reviews.ts'
+import { threadStore } from './threads.ts'
+import { target } from '../src/thread-types.ts'
 import type { Plugin, Connect } from 'vite'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +12,7 @@ export function projectsPlugin(): Plugin {
     name: 'atlas-projects',
     configureServer(server) {
       const store = registry(server.config.root, join(homedir(), '.config/agent-atlas/projects.json'))
+      const threads = threadStore(join(homedir(), '.config/agent-atlas/threads'))
       const handle: Connect.NextHandleFunction = async (req, res) => {
         res.setHeader('Content-Type','application/json')
         res.setHeader('Cache-Control','no-store')
@@ -24,6 +29,52 @@ export function projectsPlugin(): Plugin {
           }
           const params: URLSearchParams = new URL(req.url ?? '/', 'http://localhost').searchParams
           const id: string | null = params.get('id')
+          if (params.has('image')) {
+            const project = (await store.list()).find(p => p.id === id)
+            const path: string = params.get('image') ?? ''
+            if (req.method !== 'GET' || !project || await realpath(project.root) !== project.root ||
+                path.split('/').some(part => part.startsWith('.') || part === 'node_modules')) throw Error('无效的项目图片路径')
+            const image = await inspectArtifact(project.root,{path,title:path,type:'image'})
+            const bytes: Buffer = await readFile(image.path)
+            res.setHeader('Content-Type',image.mime)
+            res.setHeader('X-Content-Type-Options','nosniff')
+            res.end(bytes)
+            return
+          }
+          if (params.has('review')) {
+            const project = (await store.list()).find(p => p.id === id)
+            if (!project) throw Error('未登记的项目')
+            const stage: string = params.get('review') ?? ''
+            if (req.method === 'POST' && req.headers.origin) {
+              let body: string = ''
+              req.setEncoding('utf8')
+              for await (const chunk of req) {
+                body += chunk
+                if (body.length > 32768) throw Error('验收意见过长')
+              }
+              const roadmap: string = await saveReview(project.root,JSON.parse(body))
+              res.end(JSON.stringify({roadmap}))
+            } else if (req.method === 'GET' && params.has('artifact')) {
+              const file = await artifactBytes(project.root,stage,Number(params.get('artifact')),params.get('revision') ?? '')
+              if (file.downloadOnly) res.setHeader('Content-Disposition','attachment')
+              res.setHeader('Content-Type',file.downloadOnly ? 'application/octet-stream' : file.mime)
+              res.setHeader('X-Content-Type-Options','nosniff')
+              res.end(file.bytes)
+            } else if (req.method === 'GET') {
+              const state = await reviewState(project.root,stage)
+              res.end(JSON.stringify({ revision:state.revision,stage:state.stage, downloadOnly:state.files.map(f => 'downloadOnly' in f && f.downloadOnly), errors:state.files.map(f => 'error' in f ? f.error : '') }))
+            } else throw Error('不支持该验收操作')
+            return
+          }
+          if (params.has('threads')) {
+            if (!id || !(await store.list()).some(p => p.id === id)) throw Error('未登记的项目')
+            if (req.method === 'GET') res.end(JSON.stringify(await threads(id)))
+            else if (req.method === 'POST' && req.headers.origin) {
+              const edit = target.parse({stage:params.get('scope') === 'project' ? null : params.get('stage'),threadId:params.get('thread')})
+              res.end(JSON.stringify(await threads(id,{...edit,remove:params.get('remove') === '1'})))
+            } else throw Error('无效的绑定请求')
+            return
+          }
           if (req.method === 'POST') {
             if (!req.headers.origin) throw Error('缺少请求来源')
             let path: string = ''
@@ -32,7 +83,7 @@ export function projectsPlugin(): Plugin {
               path += chunk
               if (path.length > 4096) throw Error('路径过长')
             }
-            res.end(JSON.stringify(await store.update(id ? undefined : path, id ?? undefined)))
+            res.end(JSON.stringify(await store.update(id ? undefined : path, id ?? undefined, params.get("name") ?? undefined)))
             return
           }
           if (req.method !== 'GET') throw Error('不支持此操作')

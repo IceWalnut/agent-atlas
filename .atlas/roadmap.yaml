@@ -1,6 +1,6 @@
 project: Agent Atlas
 goal: 让负责人一眼看懂 AI 开发到了哪里、还缺什么证据。
-next: 用第二个项目的真实计划试用路线图，检查长计划和并行分支的可读性。
+next: 用 MetaHuman 的 P0 历史样例与 P1 手册试用验收中心，记录需要改进的地方。
 stages:
   - id: M0
     title: 需求与技术选型
@@ -23,8 +23,44 @@ stages:
     dependsOn: [M1]
     outcome: 阅读依赖、当前状态和验收条件
     acceptance: 可查看并行分支、识别错误依赖，并在修改计划后看到刷新。
-    note: 路线图已支持多项目，待真实长计划试用。
+    note: 已用 MetaHuman 的 12 个阶段和 P1 子图试用。
     evidence: 本仓库已用 Chromium 验证键盘切换、错误依赖提示和修复后自动恢复。
+  - id: M2.5
+    title: 多 Agent 执行管理
+    status: in_progress
+    dependsOn: [M2]
+    outcome: 识别可开始阶段，查看 T3 运行情况，再分步验证调度与资源约束。
+    acceptance: 依赖与对话状态相互独立，调度前可检查资源与人工授权。
+    tasks:
+      - { id: M2.5.1, title: 依赖状态计算, status: implemented }
+      - { id: M2.5.2, title: 阶段关联 Thread, status: implemented }
+      - { id: M2.5.3, title: 只读运行状态, status: implemented, dependsOn: [M2.5.2] }
+      - { id: M2.5.4, title: 并行概览, status: implemented, dependsOn: [M2.5.1, M2.5.3] }
+      - { id: M2.5.5, title: 手动派发, status: planned, dependsOn: [M2.5.4] }
+      - { id: M2.5.6, title: 资源约束与自动调度, status: planned, dependsOn: [M2.5.5] }
+  - id: M2.6
+    title: 验收中心
+    status: implemented
+    dependsOn: [M2]
+    outcome: 审阅已登记成果，保存意见、返工或通过记录。
+    acceptance: 评价不改变进度，返工保留原因，通过后才解除依赖。
+    checklist:
+      - 能阅读多种材料，且项目之间互不影响
+      - 能区分评审建议与人工决定
+      - 能查看历史，过期材料不能直接通过
+    artifacts:
+      - { type: markdown, path: docs/reviews.md, title: 验收约定 }
+    evidence: tests/reviews.test.ts 及 D 盘隔离项目的浏览器测试
+  - id: M2.7
+    title: 开发 Thread 进度同步 Skill
+    status: implemented
+    dependsOn: [M2]
+    outcome: 从原工作项提取精简进度并检查验收材料，不依赖 Dashboard 进程。
+    acceptance: 在其他目录定位目标，预览不落盘，拒绝过期版本和代签，保留人工历史。
+    evidence: tests/skill.test.ts 验证预览、写入、版本冲突、非法材料和验收保护。
+    artifacts:
+      - { title: Skill 说明, type: markdown, path: skills/agent-atlas/SKILL.md }
+      - { title: 数据约定, type: markdown, path: skills/agent-atlas/references/roadmap.md }
   - id: M3
     title: 架构图
     status: planned
@@ -44,10 +80,10 @@ stages:
     outcome: 汇总当前工作、阻塞和待决策事项
     acceptance: 首次打开的读者能在 30 秒内说出目标、现状和下一步。
   - id: M6
-    title: T3 运行状态
-    status: planned
+    title: T3 只读集成验收
+    status: implemented
     dependsOn: [M2]
-    outcome: 只读关联 Thread 和 Agent
+    outcome: 复核 M2.5 的只读功能与真实 T3 环境的兼容性
     acceptance: 可返回原对话，断开连接不会改写阶段状态。
   - id: M7
     title: 真实项目试用

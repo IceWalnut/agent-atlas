@@ -1,0 +1,67 @@
+[data-tone=rework],.rework { --accent:#b13345; --wash:#ffe6e9; color:var(--accent) }
+.reviewEntry { color:#2056ac }
+.reviews { padding:0; width:min(1480px,96vw); height:92dvh; max-height:96dvh; max-width:100%; font-size:14px; overflow:hidden }
+body:has(.reviews[open]) { overflow:hidden }
+.reviewBar,.proofTabs,.decisions,.verdict h4 { display:flex; align-items:center; gap:8px }
+.reviewBar { padding:0 18px; border-bottom:1px solid var(--line); font-size:16px; font-weight:620; height:54px }
+.reviewBar>svg { color:#326ad2 }
+.reviewBar button,.verdict h4 small { margin-left:auto }
+.reviewLayout { display:grid; grid-template-columns:210px minmax(0,1fr) clamp(285px,24vw,350px); height:calc(100% - 54px) }
+.reviewLayout>div { overflow:auto; padding:20px; overflow-wrap:anywhere }
+.reviewLayout .queue { background:#f5f7fb; padding:0 12px; border-right:1px solid var(--line) }
+.queue button { width:100%; font-size:13px; padding:10px; align-items:baseline }
+.queue small { min-width:26px }
+.queue [aria-pressed=true],.proofTabs [aria-pressed=true] { color:#194eb5; background:#e4edff; border-color:#bdd2ff }
+.proofs h2 { margin-top:5px }
+.proofTabs { flex-wrap:wrap; margin:18px 0 }
+.proofTabs button,.decisions button { font-size:13px; border:1px solid var(--line); padding:6px 10px }
+.proofs img,.proofs video { display:block; max-width:100%; max-height:65dvh; margin:auto; border-radius:8px }
+.proofImage>button { width:100%; background:#f4f6fa; cursor:zoom-in }
+.proofImage dialog { padding:0; width:100vw; height:100dvh; max-width:none; max-height:none; background:#131722; border:0 }
+.proofImage dialog button { width:100%; height:100%; cursor:zoom-out }
+.proofImage dialog img { max-height:97dvh }
+.proofs iframe { width:100%; height:60dvh; border:1px solid var(--line) }
+.reviewMarkdown { line-height:1.8; border-top:1px solid var(--line); padding:18px 0 }
+.reviewMarkdown h1 { font-size:19px }
+.reviewMarkdown h2 { font-size:16px; margin-top:24px }
+.reviewMarkdown h3 { margin-left:0; color:var(--ink); font-size:15px }
+.reviewMarkdown p { color:#414c60 }
+.reviewMarkdown table { display:block; overflow:auto; border-collapse:collapse; font-size:13px }
+.reviewMarkdown th,.reviewMarkdown td { padding:8px; border:1px solid var(--line); min-width:90px; vertical-align:top }
+.reviewMarkdown th,.emptyProof { background:#f3f6fc }
+.emptyProof,.advice { padding:14px; border-radius:9px; margin:14px 0 }
+.reviewMarkdown strong { font-weight:650 }
+.reviewMarkdown button,.reviews a { display:inline; color:#245ac1; padding:0; text-decoration:underline }
+.verdict { background:linear-gradient(#eff5ff,#fff 330px); border-left:1px solid var(--line); font-size:13px }
+.verdict h4:first-child { margin-top:0 }
+.verdict label { margin:9px 0; align-items:baseline; background:white; color:var(--ink); cursor:pointer; padding:10px; line-height:1.65 }
+.verdict input { width:15px; flex:none; accent-color:#218567 }
+.verdict input:focus-visible { outline:2px solid #215ed2 }
+.verdict textarea { width:100%; border:1px solid #ced7e6; border-radius:8px; min-height:106px; resize:vertical; margin:14px 0 6px; padding:10px; font:inherit }
+.verdict details { padding:10px 0; border-bottom:1px solid var(--line) }
+.verdict summary { cursor:pointer }
+.advice { background:#efeaff }
+.decisions { margin:10px 0; flex-wrap:wrap }
+.decisions .accept { background:#097554; color:white }
+.decisions .revise { background:#ffecee; color:#a12935 }
+.proofs [role=status] { color:#146b55; padding-bottom:12px }
+@media(max-width:1000px) {
+  .reviewLayout { grid-template-columns:minmax(0,1fr) 280px; grid-template-rows:auto minmax(0,1fr) }
+  .reviewLayout .queue { grid-column:1/-1; display:flex; padding:6px; white-space:nowrap }
+  .queue>div { display:flex; align-items:center }
+  .queue h3 { margin:6px }
+  .queue button { width:auto }
+}
+@media(max-width:700px) {
+  .reviews { overflow:auto }
+  .reviewBar { position:sticky; top:0; background:white; z-index:2 }
+  .reviewLayout { display:block; height:auto }
+  .reviewLayout>div { padding:14px }
+  .reviewLayout .proofs { max-height:54dvh }
+  .verdict { border:0; border-top:1px solid var(--line) }
+  .reviewBar small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+}
+.gallery { display:flex; gap:8px; overflow:auto; margin:12px 0 }
+.gallery button { flex:none; width:82px; height:62px; padding:2px; border:2px solid transparent }
+.gallery img { width:100%; height:100%; object-fit:cover; border-radius:4px }
+.gallery button[aria-pressed=true] { border-color:#2564ce }

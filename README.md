@@ -2,15 +2,15 @@
 
 在 T3 Code 中讨论和开发，在 Atlas 中查看阶段、依赖与验收证据。
 
-顶部项目按钮可以切换本地目录。点击阶段查看验收条件，点击前置阶段回溯依赖。暂不读取 T3 对话。
+顶部项目按钮可以切换本地目录。点击阶段查看验收条件，点击前置阶段回溯依赖。可选择关联 T3 Thread，只读取运行元数据。
 
 ## 添加项目
 
 1. 启动开发服务，点顶部的 **Agent Atlas → 添加已有目录**。支持 `~/workspace/demo`、`/mnt/d/Workspace/demo` 和标准 WSL 挂载对应的 `D:\Workspace\demo`。
-2. 有 [路线图配置](.atlas/roadmap.yaml) 时默认显示路线图。点「文档」查看 Markdown 原文。没有配置则优先显示 README，可切换根目录及 docs、Docs_Claude、Docs_Codex 下的 .md 文件。
+2. 有 [路线图配置](.atlas/roadmap.yaml) 时默认显示路线图。点「文档」默认预览 Markdown，可切换原文、使用章节目录、跟随项目内的 Markdown 链接和返回上一份文档。没有配置则优先显示 README，可切换根目录及 docs、Docs_Claude、Docs_Codex 下的 .md 文件。
 3. 当前项目约每 5 秒刷新一次，也可点顶部刷新按钮。项目清单存放在 WSL 的 `~/.config/agent-atlas/projects.json`。同一浏览器地址记住上次所选项目。移除只影响本机登记，保留项目文件。
 
-本地服务只读取项目文件，每个文件上限 2 MiB。请在本机使用 `npm run dev`。静态构建仅展示 Atlas 自身，不能访问本地项目服务。
+浏览不会写入项目。确认提交人工验收或评价后，本地服务会更新该项目的 `.atlas/roadmap.yaml`。请在本机使用 `npm run dev`。静态构建仅展示 Atlas 自身，不能访问本地项目服务。
 
 ## 在 WSL 本地启动
 
@@ -29,3 +29,33 @@ npm run dev
 - [架构与技术选择](docs/architecture.md)
 - [路线图维护和验收规则](docs/roadmap.md)
 - [Agent 开发约定](AGENTS.md)
+
+## 验收中心
+
+从左侧「验收中心」或阶段详情打开。按清单核对成果后选择通过、要求返工或只保存评价。前置项未通过时仍可浏览和评价。所有提交需要人工确认，返工不会自动向 T3 发送消息。
+
+[接入验收材料与评审建议](docs/reviews.md)
+
+## 同一项目跨多次对话
+
+一个长期工作项只登记一次。多个工作项共用一个仓库时，可以选择各自的工作目录，并在添加时填写简短的显示名。在左栏「项目主对话」粘贴当前本机 T3 链接或 ID。后续通过「更换」交接，旧主对话保留为历史链接。历史不参与轮询或并行计数。
+
+未单独关联的阶段在详情与验收中心继承主对话。显式关联优先，移除最后一个阶段关联后恢复继承。主对话运行不代表某个阶段正在执行，进度仍由项目的路线图维护。
+
+## 查看并行工作
+
+在阶段详情粘贴本机 T3 的 Thread 链接或 UUID，点击「关联」。同一阶段可关联多个对话。左侧「并行概览」按对话去重，点击阶段编号返回详情。关联记录仅保存在 WSL 的 `~/.config/agent-atlas/threads/`，解除关联不会停止任务。
+
+前台页面约每 10 秒查询一次，需要启动 Atlas 的环境能找到 `t3`。只调用 `t3 thread show --messages 0 --json`，不读取消息正文、不派发任务。项目显示「可开始」只说明依赖已验收，不检查硬件或文件占用。
+
+## 在开发 Thread 使用 Agent Atlas Skill
+
+Skill 与该仓库共享 TypeScript 校验器，需先按上文安装依赖。WSL 中在仓库根目录执行以下命令。若已安装，保留原有路径并检查它是否指向此目录。
+
+```bash
+mkdir -p ~/.agents/skills
+ln -sT "$PWD/skills/agent-atlas" ~/.agents/skills/agent-atlas
+node ~/.agents/skills/agent-atlas/scripts/atlas.ts list
+```
+
+在能识别该 Skill 的开发 Thread 中输入「$agent-atlas 核对当前工作项。每次阶段进度变化、交付材料或交接时同步 Atlas，保留人工验收记录。」只查进度时加「只读」。已有会话未发现新 Skill 时可以直接引用 [SKILL.md](skills/agent-atlas/SKILL.md)。它由开发 Agent 调用，不会后台监控对话或主动派发任务。

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Atlas"
+  short_description: "将项目进度、依赖和验收材料同步到 Agent Atlas 路线图"
+  default_prompt: "使用 $agent-atlas 核对当前工作项与路线图，按实际交付和验证结果同步进度。"

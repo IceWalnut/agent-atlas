@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type ReactElement, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactElement, type FormEvent } from 'react'
 import { ChevronDown, FolderOpen, FileText, Plus, RefreshCw, X, Check, Trash2, MapIcon } from 'lucide-react'
 import { z } from 'zod'
 import { readRoadmap, type Roadmap } from './roadmap.ts'
 
-const projectsSchema = z.array(z.object({ id:z.string(), root:z.string() })).min(1)
+
+const DocumentPage = lazy(() => import('./document.tsx'))
+const projectsSchema = z.array(z.object({ id:z.string(), root:z.string(),name:z.string().optional() })).min(1)
 const snapshotSchema = z.object({
   title:z.string(), documents:z.array(z.string()), text:z.string(), name:z.string(),
   warnings:z.array(z.string()), roadmap:z.string().nullable()
@@ -11,7 +13,7 @@ const snapshotSchema = z.object({
 type Project = z.infer<typeof projectsSchema>[number]
 type Snapshot = z.infer<typeof snapshotSchema>
 
-async function request<T>(schema: z.ZodType<T>, query: string, options: RequestInit = {}): Promise<T> {
+export async function request<T>(schema: z.ZodType<T>, query: string, options: RequestInit = {}): Promise<T> {
   const response: Response = await fetch('/api/projects' + query, { ...options, headers:{ 'X-Atlas':'local' } })
   const data: unknown = await response.json()
   if (!response.ok) throw Error(z.object({error:z.string()}).parse(data).error)
@@ -19,6 +21,7 @@ async function request<T>(schema: z.ZodType<T>, query: string, options: RequestI
 }
 
 function title(project: Project): string {
+  if (project.name) return project.name
   return project.id === 'atlas' ? 'Agent Atlas' : project.root.split('/').pop() || project.root
 }
 
@@ -26,6 +29,7 @@ function Picker({ projects, active, choose }: {
   projects: Project[], active: Project, choose: (projects: Project[], id: string) => void
 }): ReactElement {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [name,setName] = useState('')
   const [path, setPath] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -38,10 +42,11 @@ function Picker({ projects, active, choose }: {
     setError('')
     setSaving(true)
     try {
-      const list: Project[] = await request(projectsSchema, remove ? '?id=' + remove.id : '', {
+      const list: Project[] = await request(projectsSchema, remove ? '?id=' + remove.id : '?name=' + encodeURIComponent(name), {
         method:'POST', body:remove ? '' : path
       })
       setPath('')
+      setName('')
       open(list, remove ? (active.id === remove.id ? 'atlas' : active.id) : list[list.length - 1].id)
     } catch (cause) { setError(String(cause)) }
     finally { setSaving(false) }
@@ -62,16 +67,17 @@ function Picker({ projects, active, choose }: {
       </div>)}
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); void change() }}>
         <label htmlFor="folder">添加已有目录</label>
+        <div><input aria-label="项目显示名" placeholder="项目显示名（可选）" value={name} onChange={e => setName(e.target.value)}/></div>
         <div><input id="folder" value={path} required placeholder="~/workspace/demo 或 D:\Workspace\demo" onChange={e => setPath(e.target.value)}/>
           <button disabled={saving || !path.trim()}><Plus/>添加</button></div>
-        <p>只读访问路线图和 Markdown 文件，不修改项目目录。</p>
+        <p>添加时只读。提交验收或评价时会更新项目路线图。</p>
         {error && <p role="alert">{error}</p>}
       </form>
     </dialog>
   </>
 }
 
-type RenderBoard = (plan: Roadmap, controls: ReactElement) => ReactElement
+type RenderBoard = (plan: Roadmap, controls: ReactElement, projectId:string, saved:(text:string) => void) => ReactElement
 export function Projects({ renderBoard }: {renderBoard: RenderBoard}): ReactElement {
   const [projects, setProjects] = useState<Project[]>([])
   const [error, setError] = useState('')
@@ -93,6 +99,15 @@ function Workspace({ project, picker, renderBoard }: {
   project: Project, picker: ReactElement, renderBoard: RenderBoard
 }): ReactElement {
   const [documentName, setDocumentName] = useState('')
+  const [raw,setRaw] = useState(false)
+  const [anchor,setAnchor] = useState('')
+  const [trail,setTrail] = useState<string[]>([])
+  function navigate(name:string, heading = ''):void {
+    if (data?.name && data.name !== name) setTrail(prev => [...prev,data.name])
+    setAnchor(heading)
+    setDocumentName(name)
+    window.scrollTo(0,0)
+  }
   const [reading, setReading] = useState(false)
   const [data, setData] = useState<Snapshot>()
   const [error, setError] = useState('')
@@ -125,7 +140,7 @@ function Workspace({ project, picker, renderBoard }: {
   let plan: Roadmap | undefined
   const warnings: string[] = [...(data?.warnings ?? [])]
   if (data?.roadmap != null) {
-    try { plan = readRoadmap(data.roadmap) }
+    try { plan = readRoadmap(data.roadmap, 'display') }
     catch (cause) { warnings.push('无法读取 .atlas/roadmap.yaml：' + String(cause)) }
   }
   const board: boolean = !!plan && !reading && !error
@@ -134,18 +149,35 @@ function Workspace({ project, picker, renderBoard }: {
     {plan && <button onClick={() => setReading(board)}>{board ? <FileText/> : <MapIcon/>}{board ? '文档' : '路线图'}</button>}
     <button aria-label="刷新项目" disabled={loading} onClick={() => refresh(n => n + 1)}><RefreshCw/></button>
   </div>
-  if (board && plan) return renderBoard(plan, controls)
+  if (board && plan) return renderBoard(plan, controls, project.id, text => {
+    setData(prev => prev && { ...prev,roadmap:text })
+    refresh(n => n+1)
+  })
   return <div className="reader"><header>{controls}</header>
-    <main><h1>{data?.title || title(project)}</h1>
+    <main>
     {error ? <p role="alert">{error}</p> : !data || (loading && reading) ? <p>正在加载…</p> : <>
       {warnings.map((message, i) => <pre role="alert" key={i}>{message}</pre>)}
       {data.roadmap === null && !warnings.length && <p>项目中没有 .atlas/roadmap.yaml，可以先阅读文档。</p>}
       {data.documents.length ? <>
-        <select aria-label="项目文档" value={data.name} onChange={e => setDocumentName(e.target.value)}>
+        <div className="docBar">
+        {trail.length > 0 && <button onClick={() => {
+          setDocumentName(trail[trail.length-1])
+          setTrail(trail.slice(0,-1))
+          setAnchor('')
+          window.scrollTo(0,0)
+        }}>← 返回</button>}
+        <select aria-label="项目文档" value={data.name} onChange={e => navigate(e.target.value)}>
           {!data.documents.includes(data.name) && <option value={data.name}>文件已移除</option>}
           {data.documents.map(name => <option key={name}>{name}</option>)}
         </select>
-        <pre className="markdown">{data.text}</pre>
+        <div className="switch">
+          <button aria-pressed={!raw} onClick={() => setRaw(false)}>预览</button>
+          <button aria-pressed={raw} onClick={() => setRaw(true)}>原文</button>
+        </div></div>
+        {raw ? <pre className="markdown">{data.text}</pre> :
+          <Suspense fallback={<p>正在排版…</p>}>
+            <DocumentPage key={data.name} project={project} name={data.name} text={data.text} anchor={anchor} navigate={navigate}/>
+          </Suspense>}
       </> : <p>未发现 Markdown 文件。可在根目录添加 README.md，或在 docs 中放入文档。</p>}
     </>}</main>
   </div>

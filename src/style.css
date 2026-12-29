@@ -32,14 +32,15 @@ main { flex:1; min-width:0; padding:23px clamp(20px,3vw,52px); max-width:1180px;
 .progress { gap:4px; margin-top:12px }
 .progress button { flex:1; padding:6px 0 }
 .progress button:before { content:''; width:100%; background:currentColor; height:6px; border-radius:2px }
-[data-tone=planned],.planned { --accent:#677793; --wash:#eef2f8 }
+[data-tone=ready],.ready { --accent:#168249; --wash:#def8e8 }
+[data-tone=waiting],.waiting { --accent:#677793; --wash:#eef2f8 }
 [data-tone=implemented],.implemented { --accent:#7544d2; --wash:#f0eaff }
 [data-tone=in_progress],.in_progress { --accent:#2165e6; --wash:#e2eeff }
-[data-tone=validated],.validated { --accent:#078364; --wash:#dcf8ee }
+[data-tone=validated],.validated { --accent:#087991; --wash:#d7f4fa }
 [data-tone=blocked],.blocked { --accent:#ce3445; --wash:#ffe7ed }
 [data-tone=needs_review],.needs_review { --accent:#ad6300; --wash:#fff0d6 }
-:is(.planned,.implemented,.in_progress,.validated,.blocked,.needs_review) { color:var(--accent) }
-.progress .planned { color:#dce2ed }
+:is(.ready,.waiting,.implemented,.in_progress,.validated,.blocked,.needs_review) { color:var(--accent) }
+.progress .waiting { color:#dce2ed }
 .summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(103px,1fr)); gap:10px; margin:10px 0 14px }
 .summary button,.graph .tile,aside>button {
   background:linear-gradient(115deg,var(--wash),color-mix(in srgb,var(--wash) 28%,white));
@@ -101,6 +102,13 @@ h4 .lucide-files { color:#8354cb }
 h4 .lucide-git-branch { color:#0c8c77 }
 .next svg { color:#2469cf }
 aside h2 { color:var(--ink) }
+.taskSummary { margin-top:18px }
+.taskSummary summary { cursor:pointer; font-weight:600; color:var(--ink); margin-bottom:6px }
+.taskSummary>div { display:grid; grid-template-columns:15px auto 1fr auto; align-items:baseline; gap:6px; padding:7px 0; border-bottom:1px solid var(--line) }
+.taskSummary svg { align-self:start; margin-top:4px; width:14px; height:14px }
+.taskSummary small:last-child { color:var(--accent); white-space:nowrap }
+aside:has(.taskSummary) { position:sticky; top:0; max-height:100dvh; overflow:auto }
+@media(max-width:760px) { aside:has(.taskSummary) { position:fixed } }
 .status { margin-top:20px; border-block:1px solid var(--line); padding:14px 0 }
 .status svg { margin-left:auto }
 aside>button { width:100%; padding:10px }
@@ -155,3 +163,54 @@ dialog p { font-size:12px; font-weight:400; overflow-wrap:anywhere }
   .projectTools button { gap:5px }
   dialog { padding:14px }
 }
+.expandable { position:relative; display:flex }
+.graph .expandable .parents { padding-right:64px; min-height:22px }
+.drill { position:absolute; bottom:9px; right:8px; padding:4px 6px; font-size:12px; gap:4px; background:#fff; color:#255bc1; border:1px solid #cbdbfa }
+.drill:hover { background:#e5efff }
+.drill svg { width:13px; height:13px }
+aside .openGraph { background:#edf4ff; border:1px solid #d4e2fe; margin-top:12px; color:#2356b7 }
+.taskGraph { width:min(760px,95vw); padding:24px; max-height:90dvh }
+.taskGraph .dialogTitle button { font-size:13px; color:#2754ac; background:#eef4ff }
+.taskGraph h2 { margin:0 0 20px }
+.taskGraph .graph { padding:14px 0; border-radius:10px; background:#f8fafe }
+.taskGraph .tile { display:flex; align-items:center; overflow-wrap:anywhere; width:clamp(154px,22vw,210px) }
+.taskGraph .next { margin-top:16px; line-height:1.6 }
+body:has(.taskGraph[open]) { overflow:hidden }
+@media(max-width:600px) {
+  .taskGraph { padding:12px }
+  .taskGraph .canvas { padding:0 5px }
+  .taskGraph .layer { gap:4px }
+  .taskGraph .tile { width:clamp(80px,25vw,148px); align-content:flex-start; overflow-wrap:anywhere; padding:7px; font-size:12px }
+  .taskGraph .tile small { width:100%; font-size:11px }
+}
+.graph .parents[data-waiting=true]:before { content:'等待  ' }
+.gate { padding:8px 10px; background:#f1f3f8; color:#52607a; margin-top:10px; border-radius:7px }
+.available { color:#116337; background:#e4f8ec }
+.runtime,.threadRow small { display:block; font-size:11px; color:#586787; font-weight:450 }
+.threadPanel form,.threadRow>div { display:flex; align-items:center; gap:6px }
+.threadPanel input { flex:1; background:white; padding:7px; border-radius:6px; border:1px solid var(--line) }
+.threadPanel input:focus { border-color:#3471dd }
+.threadPanel form button { background:#e4edff; color:#2152b1 }
+.threadRow { margin-bottom:8px; border-radius:8px; background:#edf3fb; padding:8px 10px; font-size:12px }
+.threadRow a { color:#2751a9; text-decoration:none }
+.threadRow a svg { width:12px; vertical-align:middle }
+.threadRow button { margin-left:auto }
+.threadPanel small { font-weight:400 }
+aside { overflow:auto; max-height:100dvh }
+@media(min-width:761px) { aside { position:sticky; top:0 } }
+.parallel { margin-top:6px; background:#e1ebff; color:#2454ae }
+.parallel small { font-size:11px; color:inherit }
+nav dialog .threadRow { margin-top:14px; padding:14px; font-size:14px }
+nav dialog .threadRow>div { flex-wrap:wrap }
+nav dialog .threadRow button { margin:6px 0 0; background:white; color:#2051b2; font-weight:600 }
+nav dialog .dialogTitle button { font-size:13px }
+dialog form div+div { margin-top:7px }
+.mainThread { background:#e9effb; color:#26478c }
+.mainThread small { display:block; font-size:11px; margin-top:3px; overflow-wrap:anywhere }
+.past { margin-top:14px }
+.past summary { cursor:pointer }
+.past>div { display:flex; align-items:center; justify-content:space-between; padding:4px; border-bottom:1px solid var(--line) }
+.past a { color:#2455af; font-size:13px; overflow-wrap:anywhere }
+.past svg { vertical-align:middle; margin-left:4px }
+nav dialog .threadPanel form { margin:12px 0 }
+nav dialog .threadPanel { overflow-wrap:anywhere }

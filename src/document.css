@@ -1,0 +1,45 @@
+.reader main { max-width:1250px; padding-top:20px }
+.docBar { display:flex; align-items:center; gap:12px; margin-bottom:20px }
+.docBar>button { white-space:nowrap; color:#2651ac }
+.docBar .switch { flex:none }
+.reader .docBar select { flex:1; min-width:0; margin:0 }
+.docLayout { display:flex; gap:30px; align-items:flex-start }
+.docBody { flex:1; min-width:0; color:#303c50; font-size:15px; line-height:1.9; border:1px solid var(--line); border-radius:12px; padding:clamp(18px,3vw,40px) }
+.docBody :is(h1,h2,h3,h4,h5,h6) { display:block; margin:1.6em 0 .6em; font-weight:650; line-height:1.45; color:var(--ink); scroll-margin-top:18px; letter-spacing:normal }
+.docBody h1 { font-size:1.75em; border-bottom:1px solid var(--line); padding-bottom:14px }
+.docBody h2 { font-size:1.34em }
+.docBody h3 { font-size:1.13em }
+.docBody>:first-child { margin-top:0 }
+.docBody p { color:inherit; margin:0 0 1em }
+.docBody li { margin:.35em 0 }
+.docBody ol,.docBody ul { padding-left:1.6em }
+.docBody li::marker { color:#4972ba }
+.docBody strong { font-weight:660 }
+.docBody input { width:auto; accent-color:#207a66 }
+.docBody a,.docLink,.pathHint button { color:#245dc6; display:inline; padding:0; text-decoration:underline; text-underline-offset:3px; text-decoration-color:#adc7fc }
+.docBody button:hover { background:#ebf2ff }
+.pathHint { color:#445b7c; border-bottom:1px dashed #aabbd5 }
+.pathHint button { font-size:.8em; margin-left:3px; text-decoration:none }
+.docBody code { font: .9em/1.7 ui-monospace,monospace; background:#eef2f8; color:#314875; padding:2px 5px; border-radius:4px }
+.docBody pre { overflow:auto; white-space:pre; background:#182438; color:#ecf4ff; padding:16px; border-radius:8px }
+.docBody pre code { background:none; padding:0; color:inherit }
+.docBody blockquote { background:#f3f7fe; margin:1em 0; padding:12px 18px; border-left:3px solid #618cef }
+.docBody blockquote p:last-child { margin:0 }
+.docBody table { display:block; overflow-x:auto; border-collapse:collapse; font-size:14px; margin:1em 0 }
+.docBody th,.docBody td { min-width:90px; border:1px solid #dce3ef; padding:8px 12px; vertical-align:top }
+.docBody th { background:#f1f5fc }
+.docBody tr:nth-child(even) { background:#fafbfd }
+.docBody img { display:block; max-width:100%; margin:12px auto; border-radius:6px }
+.linkNote { position:sticky; top:8px; background:#fff3df; color:#975119; width:100%; overflow-wrap:anywhere }
+.docToc { width:230px; position:sticky; top:20px; max-height:85dvh; overflow:auto; font-size:13px; padding:8px 0 }
+.docToc b { display:block; margin:0 0 12px 12px }
+.docToc a { display:block; color:#52617a; padding:6px 12px; border-left:2px solid var(--line); text-decoration:none }
+.docToc .level3 { padding-left:24px; font-size:12px }
+.docToc a:hover,.docToc a:focus { background:#eff5ff; color:#1e52b8; border-color:#3972e1 }
+@media(max-width:900px) {
+  .docLayout { flex-direction:column; gap:14px }
+  .docToc { position:static; width:100%; order:-1; max-height:132px; background:#f7f9fc }
+  .docBody { width:100%; font-size:14px }
+  .docBar { gap:5px }
+  .docBar button { padding:5px }
+}

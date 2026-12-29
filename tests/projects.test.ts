@@ -47,3 +47,20 @@ test('无计划可读文档，拒绝越界路径和外部链接', async t => {
   assert.equal((await snapshot(root,'docs/sub/intro.md')).text,'intro')
   assert.equal((await snapshot(root,'../external.md')).text,'')
 })
+
+test('按链接打开未索引的 Markdown，不访问隐藏文件、外部链接或非文档', async t => {
+  const root: string = await mkdtemp(join(tmpdir(),'atlas-doc-'))
+  t.after(() => rm(root,{recursive:true,force:true}))
+  await mkdir(join(root,'d4/测量板'),{recursive:true})
+  await writeFile(join(root,'d4/测量板/revision.md'),'# 说明')
+  await writeFile(join(root,'.hidden.md'),'hidden')
+  await writeFile(join(root,'d4/report.html'),'html')
+  await symlink(join(root,'d4/测量板/revision.md'),join(root,'alias.md'))
+  assert.deepEqual((await snapshot(root,'')).documents,[])
+  assert.equal((await snapshot(root,'d4/测量板/revision.md')).text,'# 说明')
+  for (const name of ['alias.md','.hidden.md','d4/report.html','d4/missing.md']) {
+    const result = await snapshot(root,name)
+    assert.equal(result.text,'')
+    assert.ok(result.warnings.length)
+  }
+})
