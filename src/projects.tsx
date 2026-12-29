@@ -98,7 +98,16 @@ export function Projects({ renderBoard }: {renderBoard: RenderBoard}): ReactElem
 function Workspace({ project, picker, renderBoard }: {
   project: Project, picker: ReactElement, renderBoard: RenderBoard
 }): ReactElement {
-  const [documentName, setDocumentName] = useState('')
+  const route = new URLSearchParams(location.hash.slice(1))
+  const linkedDoc:string = route.get('project') === project.id ? route.get('doc') ?? '' : ''
+  const [documentName, setDocumentName] = useState(linkedDoc)
+  const [reading, setReading] = useState(!!linkedDoc)
+  useEffect(() => {
+    if (!linkedDoc) return
+    const target = new URLSearchParams({project:project.id})
+    if (reading) target.set('doc',documentName)
+    history.replaceState(null,'','#'+target)
+  },[documentName,reading,project.id,linkedDoc])
   const [raw,setRaw] = useState(false)
   const [anchor,setAnchor] = useState('')
   const [trail,setTrail] = useState<string[]>([])
@@ -108,7 +117,6 @@ function Workspace({ project, picker, renderBoard }: {
     setDocumentName(name)
     window.scrollTo(0,0)
   }
-  const [reading, setReading] = useState(false)
   const [data, setData] = useState<Snapshot>()
   const [error, setError] = useState('')
   const [revision, refresh] = useState(0)

@@ -30,7 +30,21 @@
 .tinyNodes .taskFace strong { display:none }
 .taskViewport .react-flow__edge-path { vector-effect:non-scaling-stroke }
 .taskFooter { border-top:1px solid var(--line); padding:12px 20px; font-size:13px; flex-wrap:wrap; gap:6px 18px; max-height:19dvh; overflow:auto }
-.taskFooter button { margin-left:auto }
+.taskFooter .detailToggle { margin-left:auto; color:#245cc5; background:#eef4ff }
+.taskFooter.expandedFooter { max-height:36dvh; align-content:start }
+.taskBrief { width:100%; display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; padding:10px 0; border-top:1px solid var(--line); overflow-wrap:anywhere }
+.taskBrief b { display:block; margin-bottom:4px }
+.taskBrief button { width:100%; padding:4px 6px }
+.taskBrief p { margin:0 0 10px }
+.taskBrief a { color:#245cc5; text-decoration:underline; text-underline-offset:3px }
+.taskBrief svg { vertical-align:middle; width:14px }
+@media(max-width:720px) {
+  .taskFooter.expandedFooter { display:grid; grid-template-columns:1fr auto auto; align-items:center }
+  .taskFooter.expandedFooter>b { grid-column:1/-1 }
+  .taskBrief { grid-column:1/-1; grid-template-columns:1fr; gap:10px }
+  .taskBrief>div:last-child { grid-row:1 }
+  .taskFooter.expandedFooter { max-height:32dvh }
+}
 .upstream { color:#2263dc }
 .downstream { color:#8138c7 }
 @media(max-width:720px) {

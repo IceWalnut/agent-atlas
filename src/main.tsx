@@ -217,7 +217,7 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
   },[parent])
   return <>
     {parent && <Suspense fallback={<p>正在布局子任务…</p>}>
-      <TaskPage stage={parent} plan={plan} inherited={states.get(parent.id)!.waitingFor} labels={labels} back={back}/>
+      <TaskPage projectId={projectId} stage={parent} plan={plan} inherited={states.get(parent.id)!.waitingFor} labels={labels} back={back}/>
     </Suspense>}
     <div className="shell" hidden={!!parent} onKeyDown={e => {
     if (e.key === 'Escape') {

@@ -1,4 +1,4 @@
-import { Graph, layout, type Point } from '@dagrejs/dagre'
+import type { ELK, ElkNode, ElkExtendedEdge, ElkPoint, ElkPort } from 'elkjs/lib/elk-api.js'
 import type { Task } from './roadmap.ts'
 
 export const card = {width:196,height:86}
@@ -12,26 +12,58 @@ export function adjacent(tasks:Task[], id:string):Set<string> {
   return ids
 }
 
-export function layoutTasks(tasks:Task[], horizontal:boolean) {
-  const graph = new Graph().setGraph({rankdir:horizontal ? 'LR' : 'TB',ranksep:64,nodesep:24,edgesep:14})
-  // Internal keys keep arbitrary task IDs out of the graph library's namespace.
-  const keys:Map<string,string> = new Map(tasks.map((task,i) => [task.id,String(i)]))
-  for (const key of keys.values()) graph.setNode(key,{...card})
-  for (const task of tasks) {
-    for (const id of task.dependsOn ?? []) {
-      const from:string | undefined = keys.get(id)
-      if (from !== undefined) graph.setEdge(from,keys.get(task.id)!,{})
+export const layerGap = 144
+
+export async function layoutTasks(engine:ELK, tasks:Task[], horizontal:boolean) {
+  const keys:Map<string,string> = new Map(tasks.map((task,i) => [task.id,'n'+i]))
+  const edges:ElkExtendedEdge[] = []
+  const children:ElkNode[] = tasks.map((task,i) => {
+    const id:string = 'n'+i
+    const ports:ElkPort[] = [{
+      id:id+'-out', x:horizontal ? card.width : card.width/2, y:horizontal ? card.height/2 : card.height,
+      layoutOptions:{'elk.port.side':horizontal ? 'EAST' : 'SOUTH'}
+    }]
+    for (const parent of new Set(task.dependsOn)) {
+      const source:string | undefined = keys.get(parent)
+      if (!source) continue
+      // Separate routing identities at one physical input keep unrelated source buses apart.
+      const input:string = id+'-in-'+source
+      ports.push({id:input,x:horizontal ? 0 : card.width/2,y:horizontal ? card.height/2 : 0,
+        layoutOptions:{'elk.port.side':horizontal ? 'WEST' : 'NORTH'}})
+      edges.push({id:'e'+edges.length,sources:[source+'-out'],targets:[input]})
     }
-  }
-  layout(graph)
-  const nodes = tasks.map(task => {
-    const point:Point = graph.node(keys.get(task.id)!)
-    return {task,position:{x:point.x-card.width/2,y:point.y-card.height/2}}
+    return {id,...card,ports,layoutOptions:{'elk.portConstraints':'FIXED_POS'}}
   })
-  const edges = graph.edges().map(edge => {
-    const points:Point[] = graph.edge(edge).points
-    return {source:tasks[Number(edge.v)].id,target:tasks[Number(edge.w)].id,
+  const result:ElkNode = await engine.layout({
+    id:'root',children,edges,layoutOptions:{
+      'elk.algorithm':'layered','elk.direction':horizontal ? 'RIGHT' : 'DOWN',
+      'elk.edgeRouting':'ORTHOGONAL','elk.spacing.nodeNode':'34',
+      'elk.layered.spacing.nodeNodeBetweenLayers':String(layerGap),
+      'elk.layered.spacing.edgeNodeBetweenLayers':'28','elk.layered.spacing.edgeEdgeBetweenLayers':'16'
+    }
+  })
+  const nodes = result.children!.map(node => ({
+    task:tasks[Number(node.id.slice(1))],position:{x:node.x!,y:node.y!}
+  }))
+  const routes = (result.edges ?? []).map(edge => {
+    const section = edge.sections?.[0]
+    if (!section) throw Error('缺少连线路径：'+edge.id)
+    const points:ElkPoint[] = [section.startPoint,...section.bendPoints ?? [],section.endPoint]
+    const source:string = tasks[Number(edge.sources[0].split('-')[0].slice(1))].id
+    const target:string = tasks[Number(edge.targets[0].split('-')[0].slice(1))].id
+    return {source,target,points,junctions:edge.junctionPoints ?? [],
       path:points.map((p,i) => (i ? 'L' : 'M')+p.x+','+p.y).join(' ')}
   })
-  return {nodes,edges}
+  // Mark only true merges on the final shared segment, never unrelated crossings.
+  const furthest:Map<string,number> = new Map()
+  const axis = horizontal ? 'x' : 'y'
+  for (const route of routes) {
+    const start:ElkPoint = route.points[route.points.length-2]
+    furthest.set(route.target,Math.min(start[axis],furthest.get(route.target) ?? Infinity))
+  }
+  for (const route of routes) {
+    const bend:ElkPoint = route.points[route.points.length-2]
+    if (route.points.length > 2 && bend[axis] > furthest.get(route.target)!) route.junctions.push(bend)
+  }
+  return {nodes,edges:routes,width:result.width!,height:result.height!}
 }
