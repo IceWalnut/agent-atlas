@@ -43,3 +43,9 @@ flowchart LR
 ## 开发 Thread 同步
 
 [Agent Atlas Skill](../skills/agent-atlas/SKILL.md) 在开发 Thread 中将原项目的计划与验证结果压缩为阶段和任务摘要。辅助脚本复用路线图解析、依赖计算与材料检查。list 和 check 只读，sync 默认预览单个阶段的变化。显式应用前检查项目名与文件摘要，再次读取原文后以同目录临时文件替换。版本检查不等同于跨进程事务，多个 Agent 仍应由一个负责汇总。命令不写人工评审或通过状态。
+
+## 工作线与交接
+
+单路线图项目无需清单。多线项目使用 .atlas/project.yaml 登记工作线。main 保留原 .atlas/roadmap.yaml，其余使用 .atlas/workstreams/<id>/roadmap.yaml。附件路径始终相对项目根。服务按清单组合只读快照，界面使用“工作线/阶段”标识，保存验收时只写所选工作线的原文件。跨线关系在 .atlas/dependencies.yaml 单独维护。
+
+hard 连接把上游阶段列为下游验收条件。指定 toTask 时仅该子项等待交付，所在阶段可以提前开工，但最终验收仍需上游通过。soft 表示参考关系。强依赖不能有环，弱依赖不参与分层和解锁。阶段的局部 dependsOn 只写同一条线内的编号。

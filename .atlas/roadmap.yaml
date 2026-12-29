@@ -91,3 +91,18 @@ stages:
     dependsOn: [M5, M6]
     outcome: 用长计划检查跨项目体验
     acceptance: 能说明并行任务和验收依据，记录仍需翻对话的地方。
+  - id: M8
+    title: 多工作线协作
+    status: in_progress
+    dependsOn: [M2]
+    outcome: 同一项目分线维护计划、交接、对话和验收记录。
+    acceptance: 分线更新互不覆盖，旧项目可用，专项交付可在主线追溯。
+    tasks:
+      - {id: M8.1, title: 分线存储和跨线验收, status: implemented}
+      - {id: M8.2, title: 工作线切换, status: in_progress}
+      - {id: M8.3, title: 项目总览, status: planned}
+      - {id: M8.4, title: 工作线主对话, status: planned}
+      - {id: M8.5, title: 全局与局部验收, status: planned}
+      - {id: M8.6, title: 跨线依赖图, status: planned}
+      - {id: M8.7, title: Skill 分线同步, status: planned}
+      - {id: M8.8, title: Character Creator 迁移验证, status: planned}

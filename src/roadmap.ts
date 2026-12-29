@@ -22,7 +22,18 @@ const stage = z.strictObject({
   status, tasks: z.array(task).optional(),
   outcome: label, acceptance: label, evidence: label.optional(), note: label.optional()
 })
-const schema = z.strictObject({ project: label, goal: label, next: label, stages: z.array(stage).min(1) })
+const streamId = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/)
+const stream = z.strictObject({id:streamId, name:label, owner:label.optional()})
+export const projectManifest = z.strictObject({project:label, goal:label, streams:z.array(stream).min(1)})
+export const handoffs = z.array(z.strictObject({
+  from:label, to:label, kind:z.enum(['hard','soft']), title:label,
+  fromTask:label.optional(), toTask:label.optional()
+}))
+export type Handoff = z.infer<typeof handoffs>[number]
+const summary = stream.extend({goal:label,next:label})
+export type Stream = z.infer<typeof summary>
+export const localSchema = z.strictObject({ project: label, goal: label, next: label, stages: z.array(stage).min(1) })
+const schema = localSchema.extend({streams:z.array(summary).optional(), links:handoffs.optional()})
 export type Task = z.infer<typeof task>
 export type Stage = z.infer<typeof stage> & { validationIssue?: string }
 export type Roadmap = z.infer<typeof schema> & { layers: Stage[][] }
@@ -101,9 +112,36 @@ export function readiness(items: Task[], inherited: string[] = []): Map<string, 
   return result
 }
 
+export function streamOf(id:string):string {
+  return id.split('/')[0]
+}
+export function shortId(id:string):string {
+  return id.slice(id.indexOf('/') + 1)
+}
+
 export function isPending(stage: Stage): boolean {
   return stage.status === 'implemented' || stage.status === 'needs_review'
 }
 export function criteria(stage: Stage): string[] {
   return stage.checklist ?? [stage.acceptance]
+}
+
+// A task handoff gates final sign-off but does not block unrelated work in the stage.
+export function stageStates(plan:Roadmap):Map<string,Readiness> {
+  const gates = plan.links?.filter(link => link.kind === 'hard' && link.toTask) ?? []
+  return readiness(plan.stages.map(stage => ({...stage, dependsOn:stage.dependsOn.filter(id =>
+    !gates.some(link => link.to === stage.id && link.from === id))})))
+}
+
+export function taskStates(plan:Roadmap, stage:Stage, inherited:string[]):Map<string,Readiness> {
+  const states = readiness(stage.tasks ?? [],inherited)
+  for (const link of plan.links ?? []) {
+    if (link.kind !== 'hard' || !link.toTask || link.to !== stage.id) continue
+    if (plan.stages.find(s => s.id === link.from)?.status === 'validated') continue
+    const item = states.get(link.toTask)
+    if (!item) continue
+    item.waitingFor.push(link.from)
+    if (item.status === 'ready') item.status = 'waiting'
+  }
+  return states
 }

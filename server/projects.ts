@@ -1,3 +1,4 @@
+import { workspace } from './workstreams.ts'
 import { readRoadmap } from '../src/roadmap.ts'
 import { mkdir, readFile, realpath, rename, stat, writeFile, readdir } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
@@ -85,9 +86,9 @@ export async function snapshot(root: string, document: string, preferPlan = fals
   }
   if (await realpath(root) !== root) throw Error('项目目录已变更，请重新添加')
   let roadmap: string | null = null
-  try { roadmap = await readText(root, '.atlas/roadmap.yaml') }
+  try { roadmap = (await workspace(root)).roadmap }
   catch (error) {
-    if (!missing(error)) warnings.push('读取路线图失败：' + String(error))
+    warnings.push('读取路线图失败：' + String(error))
   }
   if (preferPlan && roadmap !== null) {
     // Skip walking large documentation trees while the roadmap is open.
