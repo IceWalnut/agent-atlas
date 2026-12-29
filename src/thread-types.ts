@@ -6,7 +6,7 @@ export const threadInfo = z.object({
   pendingRequestCount:z.number().default(0), archived:z.boolean().default(false)
 })
 export type ThreadInfo = z.infer<typeof threadInfo>
-export const target = z.object({stage:z.string().min(1).max(200).nullable(),threadId:z.uuid()})
+export const target = z.object({stream:z.string().regex(/^[a-z][a-z0-9-]{0,47}$/).optional(),stage:z.string().min(1).max(200).nullable(),threadId:z.uuid()})
 export const binding = target.extend({ bookmark:threadInfo.pick({title:true,link:true}).optional(), past:z.boolean().optional() })
 export type Binding = z.infer<typeof binding>
 export const connection = binding.extend({
@@ -26,6 +26,7 @@ export function threadIdFrom(input: string): string {
 }
 
 export function forStage(rows:Connection[], id:string): Connection[] {
+  const stream:string = id.includes('/') ? id.split('/')[0] : 'main'
   const direct: Connection[] = rows.filter(row => row.stage === id && !row.past)
-  return direct.length ? direct : rows.filter(row => row.stage === null && !row.past)
+  return direct.length ? direct : rows.filter(row => row.stage === null && !row.past && (row.stream ?? 'main') === stream)
 }

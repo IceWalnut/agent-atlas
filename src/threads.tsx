@@ -3,7 +3,7 @@ import { Bot, ExternalLink, Unlink } from 'lucide-react'
 import { forStage, connection, threadIdFrom, type Connection } from './thread-types.ts'
 import { request } from './projects.tsx'
 
-export function useThreads(project?: string) {
+export function useThreads(project?: string, stream?:string, multi = false) {
   const [rows,setRows] = useState<Connection[]>([])
   const [error,setError] = useState('')
   const [saving,setSaving] = useState(false)
@@ -41,11 +41,17 @@ export function useThreads(project?: string) {
     setSaving(true)
     try {
       const params: URLSearchParams = new URLSearchParams({...(stage === null ? {scope:'project'} : {stage}),thread,remove:remove ? '1':'0'})
+      if (stream) {
+        params.set('stream',stream)
+        if (stage !== null) params.set('stage',stage.slice(stream.length+1))
+      }
       setRows(await request(connection.array(),endpoint + '&' + params,{method:'POST'}))
       setError('')
     } finally { setSaving(false) }
   }
-  return { rows, change, saving, error }
+  const all:Connection[] = multi ? rows.map(row => row.stage === null ? row :
+    {...row,stage:(row.stream ?? 'main')+'/'+row.stage}) : rows.filter(row => !row.stream || row.stream === 'main')
+  return { all, rows:stream ? all.filter(row => (row.stream ?? 'main') === stream) : all, stream, change, saving, error }
 }
 
 const states: Record<string,string> = {
@@ -74,7 +80,7 @@ export function ThreadPanel({stage,threads}: {stage:string | null, threads:Retur
   const inherited: boolean = stage !== null && rows[0]?.stage === null
   const past: Connection[] = stage === null ? threads.rows.filter(row => row.past).reverse() : []
   return <div className="threadPanel">
-    <h4><Bot/>{stage === null ? '项目主 Thread' : inherited ? '继承项目主 Thread' : '阶段 Thread'} <small>只读</small></h4>
+    <h4><Bot/>{stage === null ? (threads.stream ? '工作线主 Thread' : '项目主 Thread') : inherited ? (threads.stream ? '继承工作线主 Thread' : '继承项目主 Thread') : '阶段 Thread'} <small>只读</small></h4>
     {rows.map(row => <div className="threadRow" key={row.threadId}>
       <div>{row.info?.link ? <a href={row.info.link} target="_blank" rel="noreferrer">{row.info.title} <ExternalLink/></a>
         : row.info?.title ?? row.threadId.slice(0,8)}
@@ -88,7 +94,7 @@ export function ThreadPanel({stage,threads}: {stage:string | null, threads:Retur
       <button disabled={threads.saving || !input.trim()}>{stage === null && rows.length ? '更换' : '关联'}</button>
     </form>
     {(error || threads.error) && <p role="alert">{error || threads.error}</p>}
-    <small>{stage === null ? '更换主对话会保留历史链接。历史不轮询，不计入运行数。' : inherited ? '此处显示项目对话状态。单独绑定后优先使用阶段对话。' : '对话运行状态独立于阶段验收。'}</small>
+    <small>{stage === null ? '更换主对话会保留历史链接。历史不轮询，不计入运行数。' : inherited ? '此处显示继承的对话状态。单独绑定后优先使用阶段对话。' : '对话运行状态独立于阶段验收。'}</small>
     {past.length > 0 && <details className="past"><summary>历史对话 · {past.length}</summary>
       {past.map(row => <div key={row.threadId}>
         <a href={row.bookmark?.link ?? undefined} target="_blank" rel="noreferrer">{row.bookmark?.title ?? row.threadId}<ExternalLink/></a>
@@ -102,11 +108,11 @@ export function MainThread({threads}:{threads:ReturnType<typeof useThreads>}):Re
   const dialog = useRef<HTMLDialogElement>(null)
   const main = threads.rows.find(row => row.stage === null && !row.past)
   return <>
-    <button className="mainThread" onClick={() => dialog.current?.showModal()}><Bot/><span>项目主对话
+    <button className="mainThread" onClick={() => dialog.current?.showModal()}><Bot/><span>{threads.stream ? '工作线主对话' : '项目主对话'}
       <small>{main ? (main.info?.title ?? main.bookmark?.title) + ' · ' + runtime(main) : '设置主 Thread'}</small>
     </span></button>
-    <dialog ref={dialog} aria-label="项目主对话" onKeyDown={e => e.stopPropagation()}>
-      <div className="dialogTitle">项目主对话<button onClick={() => dialog.current?.close()}>关闭</button></div>
+    <dialog ref={dialog} aria-label={threads.stream ? '工作线主对话' : '项目主对话'} onKeyDown={e => e.stopPropagation()}>
+      <div className="dialogTitle">{threads.stream ? '工作线主对话' : '项目主对话'}<button onClick={() => dialog.current?.close()}>关闭</button></div>
       <ThreadPanel stage={null} threads={threads}/>
     </dialog>
   </>
@@ -136,8 +142,8 @@ export function ThreadOverview({ rows, select }: {
         <small>{row.info?.model} {row.error} {row.checkedAt && '上次读取 ' + new Date(row.checkedAt).toLocaleString()}</small>
         <div>{[row,...others].map(entry => {
           const stage: string | null = entry.stage
-          if (stage === null) return <a key="main" href={entry.info?.link ?? entry.bookmark?.link ?? undefined}
-            target="_blank" rel="noreferrer">项目主对话 <ExternalLink/></a>
+          if (stage === null) return <a key={entry.stream ?? 'main'} href={entry.info?.link ?? entry.bookmark?.link ?? undefined}
+            target="_blank" rel="noreferrer">{entry.stream ?? '主对话'} <ExternalLink/></a>
           return <button key={stage} onClick={() => {
             dialog.current?.close()
             select(stage)

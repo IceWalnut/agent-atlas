@@ -1,0 +1,43 @@
+.overviewHead,.streamCard strong,.handoff,.overviewHead button,.streamNav,.overview h4,.handoffs h4 {display:flex;align-items:center;gap:9px}
+.overviewHead,.streamCard strong {justify-content:space-between;flex-wrap:wrap}
+.overviewHead button,.streamNav button,.openQueue {color:#2853b2;background:#edf3ff;font-size:13px;padding:8px 12px}
+.streamNav {flex-wrap:wrap;margin-bottom:16px}
+.streamNav button[aria-pressed=true] {background:#2658b8;color:white}
+.streamCards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:26px 0}
+.streamCard {--tone:#2564cd;display:flex;flex-direction:column;align-items:stretch;padding:20px;border:1px solid color-mix(in srgb,var(--tone) 26%,white);border-radius:13px;background:linear-gradient(135deg,color-mix(in srgb,var(--tone) 10%,white),#fff)}
+.streamCard:nth-child(even) {--tone:#7842c4}
+.streamCard:hover {border-color:var(--tone);box-shadow:0 6px 18px #162d6010}
+.streamCard strong {font-size:19px;font-weight:650;flex:none}
+.streamCard small:first-child,.streamCard svg {color:var(--tone)}
+.streamNext {font-size:13px;color:#56617a;margin-bottom:auto}
+.streamCard small:last-child {border-top:1px solid #dfe4ee;padding-top:12px;margin-top:8px;overflow-wrap:anywhere}
+.overview h4,.handoffs h4 {font-size:14px;margin:24px 0 10px}
+.handoff {padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+.handoff button {flex:1;display:block;font-weight:550;font-size:13px}
+.handoff button small {display:block;color:#4c6190;font-weight:450}
+.handoff>div {width:32%;font-size:12px;text-align:center;color:#294f9e}
+.handoff>div>div {border-top:2px solid;position:relative;margin:8px}
+.handoff .soft {color:#687389}
+.handoff .soft>div {border-top-style:dashed}
+.handoff svg {position:absolute;right:-2px;top:-9px}
+aside .handoff {flex-direction:column;align-items:stretch;gap:3px}
+aside .handoff>div {width:auto;text-align:left;padding-left:8px}
+aside .handoff>div>div {display:none}
+aside .handoff small {margin-right:6px}
+.attentionRow {width:100%;padding:13px;margin-bottom:10px;background:#fff7e9;color:#80520b}
+.attentionRow svg {margin-left:auto}
+@media(max-width:540px) {
+ .handoff {padding:6px;gap:2px}
+ .streamNav button {padding:7px}
+ .streamNav {gap:5px}
+ .overviewHead {align-items:flex-start}
+}
+.taskSummary .targetTask { background:#e0ecff; outline:2px solid #6e99e6; border-radius:6px; padding:8px }
+.attentionRow b {flex:none}
+.attentionRow small {display:block;margin-top:3px}
+.scopeBadge {display:block;color:#516598;font-size:11px;margin-bottom:4px}
+@media(max-width:540px) {
+ .streamNav {display:grid;grid-template-columns:1fr 1fr}
+ .streamNav button {justify-content:center}
+ .overviewHead button {font-size:12px}
+}

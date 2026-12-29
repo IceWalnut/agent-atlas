@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { z } from 'zod'
 import { ClipboardCheck, X, ExternalLink, FileText, Image, Film, CodeXml } from 'lucide-react'
-import { criteria, isPending, type Roadmap, type Stage } from './roadmap.ts'
+import { streamOf, criteria, isPending, type Roadmap, type Stage } from './roadmap.ts'
 import { request } from './projects.tsx'
 import { DownloadReport, Viewer } from './viewer.tsx'
 import { forStage, type Connection } from './thread-types.ts'
@@ -12,7 +12,7 @@ const manifest = z.object({ revision:z.string(), stage:z.unknown(), downloadOnly
 const verbs = { approve:'通过验收', rework:'要求返工', comment:'保存评价' }
 const icons = {markdown:FileText,image:Image,video:Film,html:CodeXml}
 type Props = {
-  project:string, plan:Roadmap, initial:string, rows:Connection[], saved:(text:string)=>void, close:()=>void
+  scope?:string, project:string, plan:Roadmap, initial:string, rows:Connection[], saved:(text:string)=>void, close:()=>void
 }
 
 export function ReviewCenter(props:Props): ReactElement {
@@ -20,7 +20,8 @@ export function ReviewCenter(props:Props): ReactElement {
   const [id,select] = useState(props.initial)
   const [saving,setSaving] = useState(false)
   const [dirty,setDirty] = useState(false)
-  const pending: Stage[] = props.plan.stages.filter(isPending)
+  const queue:Stage[] = props.plan.stages.filter(stage => !props.scope || streamOf(stage.id) === props.scope)
+  const pending: Stage[] = queue.filter(isPending)
   const stage: Stage | undefined = props.plan.stages.find(s => s.id === id)
   useEffect(() => {
     const element: HTMLDialogElement = dialog.current!
@@ -32,14 +33,14 @@ export function ReviewCenter(props:Props): ReactElement {
   }
   return <dialog className="reviews" aria-label="验收中心" ref={dialog}
     onKeyDown={e => e.stopPropagation()} onCancel={e => { if (e.target === e.currentTarget && !canLeave()) e.preventDefault() }} onClose={e => { if (e.target === e.currentTarget) props.close() }}>
-    <div className="reviewBar"><ClipboardCheck/>验收中心 <small>{props.plan.project}</small>
+    <div className="reviewBar"><ClipboardCheck/>验收中心 <small>{props.plan.streams?.find(line => line.id === props.scope)?.name ?? props.plan.project}</small>
       <button aria-label="关闭验收中心" onClick={() => {if (canLeave()) dialog.current?.close()}}><X/></button>
     </div>
     <div className="reviewLayout">
       <div className="queue">
         {['待验收','其他阶段'].map((group,i) => <div key={group}>
           <h3>{group} {i === 0 && pending.length}</h3>
-          {props.plan.stages.filter(s => isPending(s) === (i === 0)).map(s =>
+          {queue.filter(s => isPending(s) === (i === 0)).map(s =>
             <button key={s.id} aria-pressed={s.id === id} onClick={() => {
               if (id !== s.id && canLeave()) { setDirty(false); select(s.id) }
             }}><small>{s.id}</small>{s.title}</button>)}
@@ -125,7 +126,7 @@ function Review({stage,project,plan,rows,saved,saving,setSaving,setDirty}:Props 
     : checked.length !== checks.length ? '请逐项确认验收条件'
     : !items.length && !stage.evidence && !comment.trim() ? '请填写验收依据' : ''
   async function submit(decision:keyof typeof verbs): Promise<void> {
-    if (!snapshot || saving || !confirm(stage.id + ' · ' + verbs[decision] + '？将写入项目的 .atlas/roadmap.yaml。')) return
+    if (!snapshot || saving || !confirm(stage.id + ' · ' + verbs[decision] + '？将写入对应路线图。')) return
     setSaving(true)
     fail('')
     try {

@@ -41,14 +41,14 @@ export function threadStore(directory: string, inspect = inspectThread) {
     const file: string = join(directory,project + '.json')
     if (edit) {
       const change: Promise<void> = queue.then(async () => {
-        const rows: Binding[] = (await read(file)).filter(row => row.stage !== edit.stage || row.threadId !== edit.threadId)
+        const rows: Binding[] = (await read(file)).filter(row => (row.stream ?? 'main') !== (edit.stream ?? 'main') || row.stage !== edit.stage || row.threadId !== edit.threadId)
         if (!edit.remove) {
           const {info} = await observe(edit.threadId)
           if (!info) throw Error('无法读取该 Thread，请确认链接来自本机且 T3 已运行')
           if (edit.stage === null) {
-            for (const row of rows) if (row.stage === null) row.past = true
+            for (const row of rows) if (row.stage === null && (row.stream ?? 'main') === (edit.stream ?? 'main')) row.past = true
           }
-          rows.push(binding.parse({stage:edit.stage,threadId:edit.threadId,
+          rows.push(binding.parse({stream:edit.stream,stage:edit.stage,threadId:edit.threadId,
             bookmark:edit.stage === null ? { title:info.title,link:info.link } : undefined}))
         }
         await mkdir(directory,{recursive:true,mode:0o700})

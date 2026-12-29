@@ -1,12 +1,13 @@
 import { lazy, Suspense } from 'react'
-import { isPending } from './roadmap.ts'
+import { StreamMenu, Overview, Handoffs } from './streams.tsx'
+import { isPending, shortId, streamOf, stageStates, taskStates } from './roadmap.ts'
 import { useThreads, MainThread, ThreadPanel, ThreadOverview, runtime } from './threads.tsx'
 import { Projects } from './projects.tsx'
 import { useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MapIcon, Network, List, Search, PanelLeft, PanelRight, X, LockKeyhole, CirclePlay, BadgeCheck, PackageCheck, OctagonAlert, ClipboardClock, Activity, ClipboardCheck, Lightbulb, Files, ArrowUpRight, Flag, FileText, Layers, ChevronRight, GitBranch, type LucideIcon } from 'lucide-react'
 import '@fontsource-variable/inter'
-import { readiness, type Readiness, type DisplayStatus, dependencyLayers, type Task, readRoadmap, type Roadmap, type Stage } from './roadmap.ts'
+import { type Readiness, type DisplayStatus, dependencyLayers, type Task, readRoadmap, type Roadmap, type Stage } from './roadmap.ts'
 import './style.css'
 import './document.css'
 
@@ -64,9 +65,9 @@ function Connections({ stages }: { stages: Task[] }): ReactElement {
     <marker id={arrow} markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#a1a8b5"/></marker>
   </defs>{paths.map((d, i) => <path key={i} d={d} stroke="#a1a8b5" strokeWidth="1.3" fill="none" markerEnd={`url(#${arrow})`}/>)}</svg>
 }
-function TaskGraph({ stage, inherited, close }: { stage: Stage, inherited: string[], close: () => void }): ReactElement {
+function TaskGraph({ stage, inherited, close, plan }: { plan:Roadmap, stage: Stage, inherited: string[], close: () => void }): ReactElement {
   const dialog = useRef<HTMLDialogElement>(null)
-  const tasks = readiness(stage.tasks ?? [], inherited)
+  const tasks = taskStates(plan,stage,inherited)
   const layers: Task[][] = dependencyLayers(stage.tasks ?? [])
   useLayoutEffect(() => {
     const element: HTMLDialogElement = dialog.current!
@@ -94,12 +95,18 @@ function TaskGraph({ stage, inherited, close }: { stage: Stage, inherited: strin
 }
 function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?: ReactElement, projectId?:string, saved?:(text:string) => void }): ReactElement {
   const [review, showReview] = useState<string>()
-  const pendingStages: Stage[] = plan.stages.filter(isPending)
+  const [scope,setScope] = useState('')
+  const line = plan.streams?.find(s => s.id === scope)
+  const overview:boolean = !!plan.streams && !line && scope !== '*'
+  const globalGraph:boolean = !!plan.streams && scope === '*'
+  const belongs = (s:Stage):boolean => !line || streamOf(s.id) === line.id
+  const label = (id:string):string => line && streamOf(id) === scope ? shortId(id) : id
+  const pendingStages: Stage[] = plan.stages.filter(s => belongs(s) && isPending(s))
   function openReview(stage?: Stage): void {
-    showReview((stage ?? pendingStages[0] ?? plan.stages[0]).id)
+    showReview((stage ?? pendingStages[0] ?? plan.stages.find(belongs)!).id)
     closeMenu()
   }
-  const threads = useThreads(projectId)
+  const threads = useThreads(projectId,line?.id,!!plan.streams)
   const [expanded, setExpanded] = useState<string>()
   const parent: Stage | undefined = plan.stages.find(s => s.id === expanded && s.tasks?.length)
   const pending = useRef<number | undefined>(undefined)
@@ -115,14 +122,14 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
   const [graph, setGraph] = useState(false)
   const [sidebar, setSidebar] = useState(!matchMedia('(max-width: 980px)').matches)
   const [details, setDetails] = useState(!matchMedia('(max-width: 760px)').matches)
-  const stages: Stage[] = plan.layers.flat()
-  const states: Map<string, Readiness> = readiness(stages)
+  const stages: Stage[] = plan.layers.flat().filter(belongs)
+  const states: Map<string, Readiness> = stageStates(plan)
   const current: Stage = stages.find(s => s.id === selection)
     ?? stages.find(s => s.status === 'in_progress') ?? stages.find(s => states.get(s.id)?.status === 'ready') ?? stages[0]
 
   const state = (item: Stage): Status => states.get(item.id)!.status
   const waitingFor: string[] = states.get(current.id)!.waitingFor
-  const tasks = readiness(current.tasks ?? [], waitingFor)
+  const tasks = taskStates(plan,current,waitingFor)
   const statuses: Status[] = ['in_progress','implemented','validated','ready','waiting','needs_review','rework','blocked']
   const count = (status: Status): number => stages.filter(s => state(s) === status).length
   const matches = (s: Stage): boolean => (!filter || state(s) === filter)
@@ -136,7 +143,29 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
     setQuery('')
     closeMenu()
   }
+  const [targetTask,setTargetTask] = useState<string>()
+  const focused = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (targetTask && focused.current) {
+      const list = focused.current.closest('details')
+      if (list) list.open = true
+      focused.current.scrollIntoView({block:'nearest'})
+    }
+  },[selection,targetTask,scope,details])
+  function go(next:string,id?:string,task?:string):void {
+    setTargetTask(task)
+    clearTimeout(pending.current)
+    reset()
+    setScope(next)
+    setSelection(id)
+    setGraph(next === '*')
+    setDetails(!!id || (!matchMedia('(max-width: 760px)').matches && next !== '*'))
+    window.scrollTo(0,0)
+  }
   function select(id: string): void {
+    setTargetTask(undefined)
+    if (plan.streams && !line) { go(streamOf(id),id); return }
+    if (line && streamOf(id) !== scope) { go(streamOf(id),id); return }
     if (!visible.some(s => s.id === id)) reset()
     setSelection(id)
     setDetails(true)
@@ -152,7 +181,7 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
   }
   function tile(s: Stage): ReactElement {
     const linked = threads.rows.filter(row => row.stage === s.id)
-    const canExpand: boolean = graph && !!s.tasks?.length
+    const canExpand: boolean = !globalGraph && graph && !!s.tasks?.length
     const card: ReactElement = <button className="tile" data-tone={state(s)} key={s.id} aria-pressed={s === current && details}
       title={canExpand ? '双击查看子任务依赖图' : undefined}
       onDoubleClick={canExpand ? () => expand(s.id) : undefined}
@@ -163,8 +192,8 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
           pending.current = window.setTimeout(() => select(s.id), 320)
         } else select(s.id)
       }}>
-      <StatusIcon status={state(s)}/><span className="id">{s.id}</span><strong>{s.title}{linked.length > 0 && <span className="runtime">{linked.map(runtime).join(' · ')} · T3</span>}</strong>
-      <small>{labels[state(s)]}</small><span className="parents" data-waiting={state(s) === 'waiting'}>{(state(s) === 'waiting' ? states.get(s.id)!.waitingFor : s.dependsOn).join(' · ') || '—'}</span>
+      <StatusIcon status={state(s)}/><span className="id">{globalGraph ? shortId(s.id) : label(s.id)}</span><strong>{globalGraph && <span className="scopeBadge">{plan.streams?.find(entry => entry.id === streamOf(s.id))?.name}</span>}{s.title}{linked.length > 0 && <span className="runtime">{linked.map(runtime).join(' · ')} · T3</span>}</strong>
+      <small>{labels[state(s)]}</small><span className="parents" data-waiting={state(s) === 'waiting'}>{(state(s) === 'waiting' ? states.get(s.id)!.waitingFor : s.dependsOn).map(label).join(' · ') || '—'}</span>
     </button>
     if (!canExpand) return card
     return <div key={s.id} className="expandable">
@@ -181,21 +210,22 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
     }
   }}>
     {review && saved && projectId && <Suspense fallback={<span role="status">加载验收中心…</span>}><ReviewCenter project={projectId} plan={plan} initial={review}
-      rows={threads.rows} saved={saved} close={() => showReview(undefined)}/></Suspense>}
-    {parent && <TaskGraph stage={parent} inherited={states.get(parent.id)!.waitingFor} close={() => setExpanded(undefined)}/>}
+      scope={line?.id} rows={threads.all} saved={saved} close={() => showReview(undefined)}/></Suspense>}
+    {parent && <TaskGraph plan={plan} stage={parent} inherited={states.get(parent.id)!.waitingFor} close={() => setExpanded(undefined)}/>}
     {sidebar && <><button aria-label="收起菜单" className="shade menu" onClick={closeMenu}/>
       <nav>
         <div className="brand"><span><Layers/></span>Agent Atlas<button className="compact" aria-label="关闭菜单" onClick={closeMenu}><X/></button></div>
-        <button className={!filter ? 'chosen' : ''} onClick={reset}><MapIcon/>全部里程碑<small>{stages.length}</small></button>
+        {plan.streams && <StreamMenu plan={plan} scope={scope} go={go}/>}
+        {!overview && <button className={!filter ? 'chosen' : ''} onClick={reset}><MapIcon/>全部里程碑<small>{stages.length}</small></button>}
         {projectId && <button className="reviewEntry" onClick={() => openReview()}><ClipboardCheck/>验收中心<small>{pendingStages.length}</small></button>}
-        <h3>按状态筛选</h3>
+        {!overview && <><h3>按状态筛选</h3>
         {statuses.map(status => <button key={status} className={filter === status ? 'chosen' : ''} onClick={() => {
           setFilter(filter === status ? undefined : status); closeMenu()
         }}><StatusIcon status={status}/>{labels[status]}<small>{count(status)}</small></button>)}
         <h3>当前工作</h3>
         {stages.filter(s => ['in_progress','blocked','needs_review','rework'].includes(state(s))).map(s =>
-          <button key={s.id} onClick={() => select(s.id)}><StatusIcon status={state(s)}/>{s.title}</button>)}
-        {projectId && <><h3>T3 对话 · 只读</h3><MainThread threads={threads}/></>}
+          <button key={s.id} onClick={() => select(s.id)}><StatusIcon status={state(s)}/>{s.title}</button>)}</>}
+        {projectId && <><h3>T3 对话 · 只读</h3>{(!plan.streams || line) && <MainThread key={scope} threads={threads}/>}</>}
         {projectId && <ThreadOverview rows={threads.rows.filter(row => !row.past && (row.stage === null || states.has(row.stage)))} select={select}/>}
         {threads.rows.filter(row => row.stage !== null && states.has(row.stage)).map(row =>
           <button key={JSON.stringify([row.stage,row.threadId])} title={row.info?.title} onClick={() => row.stage !== null && select(row.stage)}>
@@ -206,10 +236,17 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
     <div className="workspace">
       <header><button aria-label="切换菜单" onClick={() => setSidebar(!sidebar)}><PanelLeft/></button>
         {controls ?? <><span>{plan.project}</span><ChevronRight/>路线图</>}
-        <button aria-label="切换详情" aria-pressed={details} onClick={() => setDetails(!details)}><PanelRight/></button>
+        {!overview && !globalGraph && <button aria-label="切换详情" aria-pressed={details} onClick={() => setDetails(!details)}><PanelRight/></button>}
       </header>
       <div className="body"><main>
-        <h1>开发路线图</h1><p>{plan.goal}</p>
+        {plan.streams && <div className="streamNav">
+          <button aria-pressed={overview} onClick={() => go('')}>项目总览</button>
+          {plan.streams.map(entry => <button key={entry.id} aria-pressed={line === entry} onClick={() => go(entry.id)}>{entry.name}</button>)}
+          <button aria-pressed={globalGraph} onClick={() => go('*')}>全局依赖图</button>
+        </div>}
+        {overview ? <Overview plan={plan} go={go} rows={threads.all} review={openReview}/> : <>
+        <h1>{line?.name ?? (globalGraph ? '全局依赖图' : '开发路线图')}</h1><p>{line?.goal ?? plan.goal}</p>
+        {globalGraph && <Handoffs plan={plan} go={go}/>}
         {stages.filter(s => s.validationIssue).map(s => <button key={s.id} className="notice" onClick={() => select(s.id)}>
           <OctagonAlert/><span>{s.id} · {s.validationIssue}</span><ChevronRight/>
         </button>)}
@@ -234,39 +271,41 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
           {!visible.length ? <p>没有匹配的里程碑</p> : graph ? <div className="canvas">
           <Connections stages={visible}/>
           {plan.layers.map((layer, i) => {
-            const shown: Stage[] = layer.filter(matches)
+            const shown: Stage[] = layer.filter(s => belongs(s) && matches(s))
             return shown.length ? <div className="layer" key={i}>{shown.map(tile)}</div> : null
           })}</div> : <><div className="columns">里程碑<span>状态</span><span>前置阶段</span></div>{visible.map(tile)}</>}
         </section>
-        {graph && <small>同层可并行。卡片底部列出直接依赖。</small>}
-        <div className="next"><Flag/><div><b>项目下一步</b><p>{plan.next}</p></div></div>
+        {graph && <small>{globalGraph ? '实线表示验收依赖，虚线表示参考。点击里程碑进入对应工作线。' : '同层可并行。卡片底部列出直接依赖。'}</small>}
+        {!globalGraph && <div className="next"><Flag/><div><b>{line ? '工作线下一步' : '项目下一步'}</b><p>{line?.next ?? plan.next}</p></div></div>}
+        </>}
       </main>
-      {details && <><button className="shade drawer" aria-label="收起阶段详情" onClick={() => setDetails(false)}/>
+      {details && !overview && !globalGraph && <><button className="shade drawer" aria-label="收起阶段详情" onClick={() => setDetails(false)}/>
       <aside data-tone={state(current)} aria-live="polite" tabIndex={-1}>
-        <div className="top"><StatusIcon status={state(current)}/>{current.id}<button aria-label="关闭详情" onClick={() => setDetails(false)}><X/></button></div>
+        <div className="top"><StatusIcon status={state(current)}/>{label(current.id)}<button aria-label="关闭详情" onClick={() => setDetails(false)}><X/></button></div>
         <h2>{current.title}</h2><p>{current.outcome}</p>
         <div className="status">状态 <StatusIcon status={state(current)}/>{labels[state(current)]}</div>
         {current.validationIssue && <p role="status">{current.validationIssue}</p>}
-        {waitingFor.length > 0 && <div className="gate">等待验收 · {waitingFor.join('、')}</div>}
+        {waitingFor.length > 0 && <div className="gate">等待验收 · {waitingFor.map(label).join('、')}</div>}
         {state(current) === 'ready' && <div className="gate available">前置依赖已满足，尚未检查资源占用。</div>}
         {current.tasks?.length ? <button className="openGraph" onClick={() => expand(current.id)}><Network/>查看子任务依赖图</button> : null}
         {current.tasks?.length ? <details key={current.id} className="taskSummary" open>
           <summary>执行清单 · {current.tasks.length} 项</summary>
-          {current.tasks.map(task => <div key={task.id} data-tone={tasks.get(task.id)!.status}>
+          {current.tasks.map(task => <div key={task.id} ref={task.id === targetTask ? focused : undefined} className={task.id === targetTask ? 'targetTask' : ''} title={tasks.get(task.id)!.waitingFor.join(" · ")} data-tone={tasks.get(task.id)!.status}>
             <StatusIcon status={tasks.get(task.id)!.status}/><small>{task.id}</small>
             <span>{task.title}</span><small>{labels[tasks.get(task.id)!.status]}</small>
           </div>)}
         </details> : null}
         {projectId && <button className="openGraph" onClick={() => openReview(current)}><ClipboardCheck/>{isPending(current) ? '查看成果并验收' : '成果与验收记录'}</button>}
-        {projectId && <ThreadPanel key={current.id} stage={current.id} threads={threads}/>}
+        {projectId && <ThreadPanel key={'thread:'+current.id} stage={current.id} threads={threads}/>}
         <h4><ClipboardCheck/>验收条件</h4>{current.acceptance}
         {current.note && <><h4><Lightbulb/>当前说明</h4>{current.note}</>}
         {(current.evidence || !current.tasks?.length) && <><h4><Files/>证据记录</h4>{current.evidence ?? '尚未记录'}</>}
+        <Handoffs plan={plan} go={go} focus={current.id}/>
         <h4><GitBranch/>前置阶段</h4>
         {!current.dependsOn.length && '无'}
         {current.dependsOn.map(id => {
-          const parent: Stage = stages.find(s => s.id === id)!
-          return <button key={id} data-tone={state(parent)} onClick={() => select(id)}><StatusIcon status={state(parent)}/>{id} {parent.title}<ArrowUpRight/></button>
+          const parent: Stage = plan.stages.find(s => s.id === id)!
+          return <button key={id} data-tone={state(parent)} onClick={() => select(id)}><StatusIcon status={state(parent)}/>{label(id)} {parent.title}<ArrowUpRight/></button>
         })}
       </aside></>}
       </div>

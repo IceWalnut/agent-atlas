@@ -68,3 +68,22 @@ test('主对话交接保留历史，单独绑定优先，解绑恢复继承', as
   assert.equal(forStage(reset,'P2')[0].threadId,next.threadId)
   assert.equal(forStage(await update('atlas',{...next,remove:true}),'P1').length,0)
 })
+
+test('更换专项主对话保留主线与各自历史，不把运行状态传播到其他工作线',async t => {
+  const dir:string = await mkdtemp(join(tmpdir(),'atlas-stream-binding-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const update = threadStore(dir,async threadId => ({threadId,title:threadId,model:'test',status:'running',pendingRequestCount:0,archived:false}))
+  const legacy = {stage:null,threadId:randomUUID(),remove:false}
+  const skin = {...legacy,stream:'skin',threadId:randomUUID()}
+  await update('atlas',legacy)
+  await update('atlas',skin)
+  const replacement = {...skin,threadId:randomUUID()}
+  const rows = await update('atlas',replacement)
+  assert.equal(forStage(rows,'main/M1')[0].threadId,legacy.threadId)
+  assert.equal(forStage(rows,'skin/M1')[0].threadId,replacement.threadId)
+  assert.equal(forStage(rows,'other/M1').length,0)
+  assert.deepEqual(rows.filter(row => row.past).map(row => row.threadId),[skin.threadId])
+  const removed = await update('atlas',{...replacement,remove:true})
+  assert.equal(forStage(removed,'skin/M1').length,0)
+  assert.equal(forStage(removed,'main/M1').length,1)
+})

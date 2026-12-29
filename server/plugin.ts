@@ -1,6 +1,7 @@
 import { referenceBytes } from './reference.ts'
 import { readFile, realpath } from 'node:fs/promises'
 import { artifactBytes, inspectArtifact, reviewState, saveReview } from './reviews.ts'
+import { workspace } from './workstreams.ts'
 import { threadStore } from './threads.ts'
 import { target } from '../src/thread-types.ts'
 import type { Plugin, Connect } from 'vite'
@@ -75,10 +76,14 @@ export function projectsPlugin(): Plugin {
             return
           }
           if (params.has('threads')) {
-            if (!id || !(await store.list()).some(p => p.id === id)) throw Error('未登记的项目')
+            const project = (await store.list()).find(p => p.id === id)
+            if (!id || !project) throw Error('未登记的项目')
             if (req.method === 'GET') res.end(JSON.stringify(await threads(id)))
             else if (req.method === 'POST' && req.headers.origin) {
-              const edit = target.parse({stage:params.get('scope') === 'project' ? null : params.get('stage'),threadId:params.get('thread')})
+              const edit = target.parse({stream:params.get('stream') ?? undefined,stage:params.get('scope') === 'project' ? null : params.get('stage'),threadId:params.get('thread')})
+              if (edit.stream && !(await workspace(project.root)).lines.some(line => line.id === edit.stream)) {
+                throw Error('该工作线不存在，请刷新后重试')
+              }
               res.end(JSON.stringify(await threads(id,{...edit,remove:params.get('remove') === '1'})))
             } else throw Error('无效的绑定请求')
             return
