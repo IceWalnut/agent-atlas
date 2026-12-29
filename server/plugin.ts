@@ -1,3 +1,4 @@
+import { referenceBytes } from './reference.ts'
 import { readFile, realpath } from 'node:fs/promises'
 import { artifactBytes, inspectArtifact, reviewState, saveReview } from './reviews.ts'
 import { threadStore } from './threads.ts'
@@ -54,6 +55,13 @@ export function projectsPlugin(): Plugin {
               }
               const roadmap: string = await saveReview(project.root,JSON.parse(body))
               res.end(JSON.stringify({roadmap}))
+            } else if (req.method === 'GET' && params.has('reference')) {
+              const state = await reviewState(project.root,stage)
+              if (state.revision !== params.get('revision')) throw Error('材料已变化，请重新打开验收中心')
+              const file = await referenceBytes(project,params.get('reference') ?? '')
+              res.setHeader('Content-Type',file.mime)
+              res.setHeader('X-Content-Type-Options','nosniff')
+              res.end(file.bytes)
             } else if (req.method === 'GET' && params.has('artifact')) {
               const file = await artifactBytes(project.root,stage,Number(params.get('artifact')),params.get('revision') ?? '')
               if (file.downloadOnly) res.setHeader('Content-Disposition','attachment')

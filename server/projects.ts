@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 
-const entry = z.object({ id: z.string(), root: z.string(), name: z.string().trim().min(1).optional() })
+const entry = z.object({ id: z.string(), root: z.string(), reviewRoots:z.array(z.string()).optional(), name: z.string().trim().min(1).optional() })
 export type Project = z.infer<typeof entry>
 
 export function localPath(input: string): string {

@@ -50,7 +50,7 @@ stages:
       - 能查看历史，过期材料不能直接通过
     artifacts:
       - { type: markdown, path: docs/reviews.md, title: 验收约定 }
-    evidence: tests/reviews.test.ts 及 D 盘隔离项目的浏览器测试
+    evidence: tests/reviews.test.ts、tests/reference.test.ts 及真实报告的文档、图片与返回操作验证
   - id: M2.7
     title: 开发 Thread 进度同步 Skill
     status: implemented

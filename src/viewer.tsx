@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import Markdown from 'react-markdown'
+import rehypeSlug from 'rehype-slug'
 import remarkGfm from 'remark-gfm'
 import DOMPurify from 'dompurify'
 import type { Artifact } from './roadmap.ts'
@@ -13,11 +14,30 @@ function safePage(html:string): string {
   return '<meta http-equiv="Content-Security-Policy" content="' + policy + '">' + clean
 }
 
-export function Viewer({item,url,openLink,thumbnail}:{
-  item:Artifact, url:string, thumbnail?:boolean, openLink:(href:string)=>void
+export function Viewer({item,url,openLink,thumbnail,anchor,restore}:{
+  anchor?:string, restore?:number,
+  item:Artifact | {type:'text',title:string,path:string}, url:string, thumbnail?:boolean, openLink:(href:string)=>void
 }): ReactElement {
   const [value,setValue] = useState<string>()
   const [error,setError] = useState('')
+  const body = useRef<HTMLElement>(null)
+  const [missing,setMissing] = useState(false)
+  useEffect(() => {
+    if (!body.current || !value) return
+    const pane = body.current.closest('.referenceBody')
+    if (pane && restore !== undefined) { pane.scrollTop = restore; return }
+    if (!anchor) return
+    const headings = Array.from(body.current.querySelectorAll('h1,h2,h3,h4,h5,h6'))
+    let target:Element | undefined = headings.find(h => h.id === 'review-'+anchor)
+    // Resolve named anchors before headings without enabling raw HTML.
+    if (!target) {
+      const marker = Array.from(value.matchAll(/<a\s+(?:name|id)=["']([^"']+)["']\s*><\/a>\s*#{1,6}\s+([^\n]+)/gi))
+        .find(match => match[1] === anchor)
+      if (marker) target = headings.find(h => h.textContent?.trim() === marker[2].trim())
+    }
+    if (target) target.scrollIntoView({block:'start'})
+    else setMissing(true)
+  },[value,anchor,restore])
   const zoom = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const controller: AbortController = new AbortController()
@@ -25,7 +45,7 @@ export function Viewer({item,url,openLink,thumbnail}:{
     async function load(): Promise<void> {
       const response: Response = await fetch(url,{headers:{'X-Atlas':'local'},signal:controller.signal})
       if (!response.ok) throw Error((await response.json()).error)
-      if (item.type === 'markdown' || item.type === 'html') {
+      if (item.type === 'markdown' || item.type === 'html' || item.type === 'text') {
         const text: string = await response.text()
         setValue(item.type === 'html' ? safePage(text) : text)
       } else {
@@ -41,9 +61,11 @@ export function Viewer({item,url,openLink,thumbnail}:{
   if (thumbnail) return value && !error ? <img alt="" src={value}/> : <span>{error ? '!' : '…'}</span>
   if (error) return <p role="alert">{error}</p>
   if (value === undefined) return <p>读取材料中…</p>
-  if (item.type === 'markdown') return <article className="reviewMarkdown">
-    <Markdown remarkPlugins={[remarkGfm]} skipHtml components={{
-      img:({alt}) => <em>{alt || '引用图片'}（请在材料中查看）</em>,
+  if (item.type === 'text') return <pre className="refText">{value}</pre>
+  if (item.type === 'markdown') return <article className="reviewMarkdown" ref={body}>
+    {missing && <p role="alert">未找到章节：{anchor}</p>}
+    <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeSlug,{prefix:"review-"}]]} skipHtml components={{
+      img:({alt,src}) => <button onClick={() => openLink(typeof src === 'string' ? src : '')}>{alt || '查看引用图片'}</button>,
       a:({href,children}) => href && /^https?:\/\//.test(href)
         ? <a href={href} target="_blank" rel="noreferrer">{children}</a>
         : <button onClick={() => openLink(href ?? '')}>{children}</button>

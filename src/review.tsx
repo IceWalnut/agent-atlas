@@ -5,6 +5,7 @@ import { criteria, isPending, type Roadmap, type Stage } from './roadmap.ts'
 import { request } from './projects.tsx'
 import { DownloadReport, Viewer } from './viewer.tsx'
 import { forStage, type Connection } from './thread-types.ts'
+import { referenceType, resolveReference, type Reference } from './reference.ts'
 import './review.css'
 
 const manifest = z.object({ revision:z.string(), stage:z.unknown(), downloadOnly:z.array(z.boolean()), errors:z.array(z.string()) })
@@ -46,6 +47,44 @@ export function ReviewCenter(props:Props): ReactElement {
       </div>
       {stage ? <Review key={id} {...props} stage={stage} saving={saving} setSaving={setSaving} setDirty={setDirty}/>
         : <p role="alert">该阶段已移除，请选择其他阶段。</p>}
+    </div>
+  </dialog>
+}
+
+function ReferenceDialog({initial,endpoint,close}:{initial:Reference,endpoint:string,close:()=>void}):ReactElement {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const pane = useRef<HTMLDivElement>(null)
+  const [trail,setTrail] = useState<(Reference & {scroll?:number})[]>([initial])
+  const current = trail[trail.length-1]
+  const [error,setError] = useState('')
+  useEffect(() => {
+    const element:HTMLDialogElement = dialog.current!
+    element.showModal()
+    return () => element.close()
+  },[])
+  function follow(href:string):void {
+    try {
+      const target:Reference = resolveReference(current.path,href)
+      referenceType(target.path)
+      setTrail([...trail.slice(0,-1),{...current,scroll:pane.current?.scrollTop},target])
+      setError('')
+    } catch (cause) { setError(String(cause)) }
+  }
+  return <dialog className="referenceDialog" ref={dialog} aria-label="关联文件"
+    onClose={e => {if (e.target === e.currentTarget) close()}}>
+    <div className="reviewBar">
+      <button onClick={() => {
+        if (trail.length === 1) dialog.current?.close()
+        else { setTrail(trail.slice(0,-1)); setError('') }
+      }}>← {trail.length === 1 ? '返回验收' : '上一级'}</button>
+      <strong title={current.path}>{current.path.split('/').pop()}</strong>
+      <button aria-label="关闭关联文件" onClick={() => dialog.current?.close()}><X/></button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    <div className="referenceBody" ref={pane}>
+      <Viewer key={trail.length} item={{path:current.path,title:current.path,type:referenceType(current.path)}}
+        url={endpoint+'&reference='+encodeURIComponent(current.path)} openLink={follow}
+        anchor={current.anchor} restore={current.scroll}/>
     </div>
   </dialog>
 }
@@ -99,13 +138,19 @@ function Review({stage,project,plan,rows,saved,saving,setSaving,setDirty}:Props 
     } catch (cause) { fail(String(cause)) }
     finally { setSaving(false) }
   }
-  function openLink(href:string): void {
-    const path: string = new URL(href,'https://atlas.invalid/'+item.path).pathname.slice(1)
-    const index: number = items.findIndex(a => encodeURI(a.path) === path)
-    if (index >= 0) { pick(index); notify('') }
-    else notify('链接未登记为本阶段材料：' + href)
+  const [reference,setReference] = useState<Reference>()
+  function openLink(href:string):void {
+    try {
+      const target:Reference = resolveReference(item.path,href)
+      const index:number = items.findIndex(entry => entry.path === target.path)
+      if (index >= 0 && !target.anchor) pick(index)
+      else { referenceType(target.path); setReference(target) }
+      notify('')
+    } catch (cause) { notify(String(cause)) }
   }
   return <>
+    {reference && snapshot && <ReferenceDialog initial={reference}
+      endpoint={'/api/projects'+query+'&revision='+snapshot.revision} close={() => setReference(undefined)}/>}
     <div className="proofs">
       <small>{stage.id}　/　{isPending(stage) ? '待验收' : stage.status === 'validated' ? '已通过' : stage.status === 'rework' ? '需返工' : stage.status === 'blocked' ? '受阻' : stage.status === 'in_progress' ? '进行中' : '未提交'}</small>
       {stage.validationIssue && <p role="alert">{stage.validationIssue}</p>}
