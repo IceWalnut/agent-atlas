@@ -1,3 +1,4 @@
+import { research } from './research.ts'
 import { referenceBytes } from './reference.ts'
 import { readFile, realpath } from 'node:fs/promises'
 import { artifactBytes, inspectArtifact, reviewState, saveReview } from './reviews.ts'
@@ -31,6 +32,14 @@ export function projectsPlugin(): Plugin {
           }
           const params: URLSearchParams = new URL(req.url ?? '/', 'http://localhost').searchParams
           const id: string | null = params.get('id')
+          if (params.has('research')) {
+            const project = (await store.list()).find(p=>p.id===id)
+            if (!project || req.method!=='GET') throw Error('无效的研发任务请求')
+            const line = (await workspace(project.root)).lines.find(l=>l.id===params.get('research'))
+            if (!line) throw Error('工作线未就绪')
+            res.end(JSON.stringify(await research(project.root,line)))
+            return
+          }
           if (params.has('image')) {
             const project = (await store.list()).find(p => p.id === id)
             const path: string = params.get('image') ?? ''

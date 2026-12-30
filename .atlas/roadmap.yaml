@@ -128,3 +128,12 @@ stages:
       - { id: M9.6, title: 协作可视化, status: planned }
       - { id: M9.7, title: 超时、恢复与预算控制, status: planned }
       - { id: M9.8, title: 主对话空位注册、接续保护和跨线探测, status: implemented, evidence: tests/registration.test.ts }
+  - id: M10
+    title: 独立研发任务图
+    status: in_progress
+    dependsOn: [M8]
+    outcome: 从 Markdown 分支任务表生成研发图，独立于里程碑验收。
+    acceptance: 能追踪跨分支前置、筛选优先级、查看证据，更新任务不改变验收记录。
+    tasks:
+      - { id: M10.1, title: 任务表解析与 Skill 校验, status: implemented }
+      - { id: M10.2, title: 分支列表和交互式依赖图, status: in_progress }

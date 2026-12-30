@@ -1,3 +1,5 @@
+import { research } from '../../../server/research.ts'
+import { metrics } from '../../../src/research.ts'
 import { register } from './register.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { lstat, realpath, rename, unlink, writeFile } from 'node:fs/promises'
@@ -42,6 +44,12 @@ async function check(root:string, plan:Roadmap, lines:Line[], stream?:string):Pr
   const states = stageStates(plan)
   const selected:Line | undefined = lines.find(line => line.id === stream)
   const summary = plan.streams?.find(line => line.id === stream)
+  const graphs = []
+  for (const line of lines) {
+    if (stream && line.id !== stream) continue
+    const tasks = await research(root,line)
+    if (tasks) graphs.push({stream:line.id,...metrics(tasks)})
+  }
   const stages: {id:string,title:string,status:string,waitingFor:string[],issues:string[]}[] = []
   for (const stage of plan.stages) {
     if (summary && !stage.id.startsWith(summary.id+'/')) continue
@@ -49,7 +57,7 @@ async function check(root:string, plan:Roadmap, lines:Line[], stream?:string):Pr
     if (issues.length) process.exitCode = 1
     stages.push({id:summary ? stage.id.slice(summary.id.length+1) : stage.id,title:stage.title,...states.get(stage.id)!,issues})
   }
-  console.log(JSON.stringify({root,project:plan.project,stream,
+  console.log(JSON.stringify({root,project:plan.project,stream,research:graphs,
     streams:plan.streams?.map(line => ({id:line.id,name:line.name,next:line.next})),
     revision:selected ? version(selected) : undefined,next:summary?.next ?? plan.next,stages},null,2))
 }

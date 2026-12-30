@@ -57,6 +57,10 @@ node "$ATLAS" register "$ROOT" --stream "$STREAM" --replace "$OLD_ID"
 4. replaced 保留旧主对话历史、阶段绑定和通信记录。不会把未结消息转发给新对话。旧对话仍在运行、有后台任务、等待回答或状态不明时停止接续，不打断它。并发冲突先重新核对。不得通过删除旧绑定绕过保护。
 5. routes 中 auto、queue、steer 是此刻建议的投递方式，hold 暂缓。unbound、ambiguous 或 unavailable 表示缺绑定、冲突或不可读。只说明需要关注的异常，继续不依赖对方的工作。注册绝不发送测试消息。实际投递仍须有用户协作授权，并按 $agent-communication 重新核对。
 
+## 独立研发任务图
+
+check 的 research 列出已接入的分支和依赖数量。若本线配置了与 roadmap.yaml 同目录的 tasks.yaml，研发任务状态、直接前置、验收标准和证据只维护在 groups 指向的 Markdown 表。不要把它们复制到阶段 tasks，不要将研发进度当作阶段签收。按 [数据约定](references/roadmap.md) 更新表格，随后 check 对应工作线并核对数量与错误。里程碑层的交付或状态有变化时才另外同步。
+
 ## 同步一次有意义的变化
 
 1. 读取目标阶段、依赖、子任务、最近返工意见和实际证据。比较交接记录与产物，Thread 结束、代码提交和用户接受是三件事。没有变化就不写。

@@ -46,3 +46,7 @@ curl --fail-with-body -H "Origin: $URL" -H 'X-Atlas: local' --data-binary "$ROOT
 ## 工作线
 
 有 .atlas/project.yaml 时按 streams 中的 id 选线。main 使用原 .atlas/roadmap.yaml，其他线使用 .atlas/workstreams/<id>/roadmap.yaml。各文件 project 一致，goal 和 next 独立。artifacts 始终相对项目根，不能相对工作线配置目录。跨线关系见 .atlas/dependencies.yaml。soft 引用只提供协作信息。hard 由上游里程碑验收解除，指定 toTask 时允许先做下游的其他工作，但下游里程碑验收仍需上游通过。
+
+## 研发任务表
+
+在路线图旁的 tasks.yaml 用 groups 声明分支，每项含 id、name、file（项目根相对 Markdown 路径）、milestones（本线验收阶段编号数组）。可用 overrides 按任务编号替换归属。表头依次为 编号、子树 / 交付项、优先级、直接前置、进度、验收标准。优先级 P0～P2，直接前置用空格分隔，无前置用 —。进度使用待办、进行中、待验、原型已测、已实现、通过、受阻、需返工；通过须用 Markdown 相对链接指向证据。编号在整条工作线内唯一，允许跨分支依赖。
