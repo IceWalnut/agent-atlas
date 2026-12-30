@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Communication"
+  short_description: "让已授权的 T3 工作线相互发消息、动态调整计划并记录处理回执"
+  default_prompt: "使用 $agent-communication 核对双方工作线、授权和当前运行状态，在允许的范围内协作并跟踪回执。"

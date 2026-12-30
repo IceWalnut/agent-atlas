@@ -49,3 +49,9 @@ flowchart LR
 单路线图项目无需清单。多线项目使用 .atlas/project.yaml 登记工作线。main 保留原 .atlas/roadmap.yaml，其余使用 .atlas/workstreams/<id>/roadmap.yaml。附件路径始终相对项目根。服务按清单组合只读快照，界面使用“工作线/阶段”标识，保存验收时只写所选工作线的原文件。跨线关系在 .atlas/dependencies.yaml 单独维护。
 
 hard 连接把上游阶段列为下游验收条件。指定 toTask 时仅该子项等待交付，所在阶段可以提前开工，但最终验收仍需上游通过。soft 表示参考关系。强依赖不能有环，弱依赖不参与分层和解锁。阶段的局部 dependsOn 只写同一条线内的编号。
+
+## 工作线通信
+
+[通信 Skill](../skills/agent-communication/SKILL.md) 按本机项目 ID 查找当前主对话，排除历史和阶段绑定。脚本只读 T3 的状态，生成投递参数。Agent 用原生 MCP 发信，再分开登记送达、接收、决策、关联回执和处理结束。单项目 SQLite 保存在用户配置目录的 communication 下，不进入工作区。消息编号唯一，事务限制重复领取和重复回复。数据库与 MCP 之间没有分布式事务，结果未知时必须先对账。
+
+协作消息不是用户审批。状态探测和发送之间仍有时间窗口，无法由 Skill 原子地排除刚进入的人工提问。本版不提供无人值守自动重试或预算扣减。

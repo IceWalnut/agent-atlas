@@ -63,3 +63,9 @@ node ~/.agents/skills/agent-atlas/scripts/atlas.ts list
 ```
 
 在能识别该 Skill 的开发 Thread 中输入「$agent-atlas 核对当前工作项。每次阶段进度变化、交付材料或交接时同步 Atlas，保留人工验收记录。」只查进度时加「只读」。已有会话未发现新 Skill 时可以直接引用 [SKILL.md](skills/agent-atlas/SKILL.md)。它由开发 Agent 调用，不会后台监控对话或主动派发任务。
+
+## 工作线间通信
+
+[Agent Communication Skill](skills/agent-communication/SKILL.md) 由 T3 主对话调用。在 WSL 仓库根目录安装依赖后执行 `ln -sT "$PWD/skills/agent-communication" ~/.agents/skills/agent-communication`。需要带 node:sqlite 的 Node.js，已在 Node 26 验证。
+
+在已绑定主对话中输入「$agent-communication 请与另一条工作线只读核对接口差异，直接交换证据并汇总分歧，不改工程。」工具只准备参数并保存本机记录，实际投递由 Agent 通过 T3 MCP 完成。只查路由时使用 routes 和 probe。

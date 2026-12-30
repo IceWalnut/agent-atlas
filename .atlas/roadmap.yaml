@@ -1,6 +1,6 @@
 project: Agent Atlas
 goal: 让负责人一眼看懂 AI 开发到了哪里、还缺什么证据。
-next: 试用 Character Creator 的分线验收和跨线交接，确认主线和专项能独立推进。
+next: 在已授权的工作线间试用有限轮数的技术协作，验证投递时机和异常恢复。
 stages:
   - id: M0
     title: 需求与技术选型
@@ -115,11 +115,14 @@ stages:
     dependsOn: [M8]
     outcome: 工作线之间能传递需求、记录处理决定并把结果送回原对话。
     acceptance: 在授权范围内完成双向通信，遇到人工问题、歧义和超限时停止。
+    evidence: tests/communication.test.ts 隔离验证路由和三轮交接。真实工作线仅检测绑定与状态，尚未执行新版 Skill 的业务协作。
+    artifacts:
+      - { title: 通信操作与边界, type: markdown, path: skills/agent-communication/SKILL.md }
     tasks:
       - { id: M9.1, title: 兼容 T3 自动创建的对话与链接, status: implemented }
       - { id: M9.2, title: 双向通信与运行中变更实验, status: implemented }
-      - { id: M9.3, title: Agent Communication Skill, status: in_progress }
-      - { id: M9.4, title: 持久化记录与回执, status: planned }
-      - { id: M9.5, title: 消息处理决策与重排, status: planned }
+      - { id: M9.3, title: Agent Communication Skill, status: implemented }
+      - { id: M9.4, title: 持久化记录与回执, status: implemented }
+      - { id: M9.5, title: 消息处理决策与重排, status: implemented }
       - { id: M9.6, title: 协作可视化, status: planned }
       - { id: M9.7, title: 超时、恢复与预算控制, status: planned }
