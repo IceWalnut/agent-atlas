@@ -87,3 +87,11 @@ test('更换专项主对话保留主线与各自历史，不把运行状态传�
   assert.equal(forStage(removed,'skin/M1').length,0)
   assert.equal(forStage(removed,'main/M1').length,1)
 })
+
+test('T3 自动创建的对话支持原始和编码链接，拒绝伪造后缀',()=>{
+  const id:string = 'mcp:launch:'+'a'.repeat(64)
+  const link:string = 'https://app.t3.codes/threads/local/'+encodeURIComponent(id)
+  for (const value of [id,link,'t3-thread://v2/local/'+id]) assert.equal(threadIdFrom(value),id)
+  assert.equal(threadInfo.parse({threadId:id,link,title:'probe',status:'idle',model:'test'}).threadId,id)
+  for (const value of [id+'0',id.slice(0,-1),link+'%2Fextra','mcp:launch:--help']) assert.throws(()=>threadIdFrom(value))
+})

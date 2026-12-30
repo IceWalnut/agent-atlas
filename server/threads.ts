@@ -4,11 +4,11 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { binding, threadInfo, type Binding, type Connection, type ThreadInfo } from '../src/thread-types.ts'
+import { threadIdSchema, binding, threadInfo, type Binding, type Connection, type ThreadInfo } from '../src/thread-types.ts'
 
 const execute = promisify(execFile)
 export async function inspectThread(id: string): Promise<ThreadInfo> {
-  const { stdout } = await execute('t3', ['thread','show',z.uuid().parse(id),'--messages','0','--json'],
+  const { stdout } = await execute('t3', ['thread','show',threadIdSchema.parse(id),'--messages','0','--json'],
     { timeout: 6500, maxBuffer: 256 * 1024 })
   const info: ThreadInfo = threadInfo.parse(JSON.parse(stdout).thread)
   if (info.threadId !== id) throw Error('Thread ID 不匹配')

@@ -109,3 +109,17 @@ stages:
       - {id: M8.6, title: 跨线依赖图, status: implemented}
       - {id: M8.7, title: Skill 分线同步, status: implemented}
       - {id: M8.8, title: Character Creator 迁移验证, status: implemented}
+  - id: M9
+    title: Agent 通信与协作
+    status: in_progress
+    dependsOn: [M8]
+    outcome: 工作线之间能传递需求、记录处理决定并把结果送回原对话。
+    acceptance: 在授权范围内完成双向通信，遇到人工问题、歧义和超限时停止。
+    tasks:
+      - { id: M9.1, title: 兼容 T3 自动创建的对话与链接, status: implemented }
+      - { id: M9.2, title: 双向通信与运行中变更实验, status: implemented }
+      - { id: M9.3, title: Agent Communication Skill, status: in_progress }
+      - { id: M9.4, title: 持久化记录与回执, status: planned }
+      - { id: M9.5, title: 消息处理决策与重排, status: planned }
+      - { id: M9.6, title: 协作可视化, status: planned }
+      - { id: M9.7, title: 超时、恢复与预算控制, status: planned }
