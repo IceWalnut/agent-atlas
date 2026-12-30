@@ -127,3 +127,4 @@ stages:
       - { id: M9.5, title: 消息处理决策与重排, status: implemented }
       - { id: M9.6, title: 协作可视化, status: planned }
       - { id: M9.7, title: 超时、恢复与预算控制, status: planned }
+      - { id: M9.8, title: 主对话空位注册、接续保护和跨线探测, status: implemented, evidence: tests/registration.test.ts }

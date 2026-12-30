@@ -1,3 +1,4 @@
+import { register } from './register.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { lstat, realpath, rename, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -121,6 +122,25 @@ async function main(args:string[]):Promise<void> {
     args.splice(at,2)
   }
   const [command,path,json,flag] = args
+  if (command === 'register' || command === 'routes') {
+    if (!path || (command === 'routes' ? args.length !== 2 || requested :
+      !(args.length === 2 || (args.length === 4 && json === '--replace' && flag)))) {
+      throw Error('用法：atlas.ts routes ROOT | register ROOT --stream ID [--replace OLD_ID]')
+    }
+    const root:string = await realpath(localPath(path))
+    const home:string = await realpath(fileURLToPath(new URL('../../../',import.meta.url)))
+    const config:string = join(homedir(),'.config/agent-atlas')
+    const projects = (await registry(home,join(config,'projects.json')).list()).filter(p=>p.root===root)
+    if (projects.length !== 1) throw Error('请先在 Atlas 唯一登记项目目录')
+    const data = await workspace(root)
+    if (!data.roadmap) throw Error('未找到路线图')
+    if (command === 'register' && data.multi && !requested) throw Error('多工作线注册必须指定 --stream ID')
+    const result = await register({directory:join(config,'threads'),project:projects[0].id,
+      streams:data.lines.map(line=>line.id),stream:command==='routes' ? undefined : requested ?? 'main',
+      self:process.env.T3CODE_THREAD_ID,replace:flag})
+    console.log(JSON.stringify(result,null,2))
+    return
+  }
   if (command === 'list' && args.length === 1) {
     const home:string = fileURLToPath(new URL('../../../',import.meta.url))
     const projects = await registry(home,join(homedir(),'.config/agent-atlas/projects.json')).list()

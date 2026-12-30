@@ -1,6 +1,6 @@
 ---
 name: agent-atlas
-description: 在 T3 Code 或 Codex 中接入 Agent Atlas、核对工作项进度、同步 .atlas/roadmap.yaml、登记验收材料。适用于已接入项目的阶段完成、受阻、返工、提交审阅、Persistent 检查点和 Thread 交接。只读开局只做核对，不代替人工验收或派发任务。
+description: 在 T3 Code 或 Codex 中接入 Agent Atlas、自动注册工作线主 Thread、接续换线并检查通信路由，核对工作项进度、同步 .atlas/roadmap.yaml、登记验收材料。适用于已接入项目的阶段完成、受阻、返工、提交审阅、Persistent 检查点和 Thread 交接。只读开局只做核对，不代替人工验收或派发任务。
 ---
 
 # Agent Atlas
@@ -36,6 +36,27 @@ node "$ATLAS" check "$ROOT" --stream "$STREAM"
 
 使用该线返回的 revision，仅同步该线。Character Creator 的角色编辑与运行时用 main，F1.0 皮肤库研究和后续样本用 skin-assets。即使旧交接文档只写了 F1.0，也先检查工作线。保留历史材料，不能将待确认提案当作已验收。不同线可独立更新，跨线依赖只在明确要求改变交接约定时调整。
 
+## 主对话自动注册与接续
+
+在 T3 Code 中开始已授权的项目开发、同步或跨线协作时，主 Agent 确认项目和自身分工后主动执行下列操作，无需用户复制链接。只读开局、仅查询状态、阶段专用对话、临时评审或子 Agent 不注册。不要仅凭标题或序号认领工作线。先核对项目清单、用户指定角色与当前任务。未登记的工作线按数据约定独立接入，不能自动抢占 main。
+
+1. 从 check 返回的 streams 和项目清单的 owner 识别 STREAM。以最新清单为准。单线项目用 main。用 T3 的 t3_thread_list 核实 currentThreadId 与环境变量 T3CODE_THREAD_ID 相同，缺失或不一致时仅做 routes 诊断，不手动伪造身份。
+2. 只读诊断使用第一条命令。确认本 Thread 负责该线且允许开发时执行第二条。它只操作当前用户的绑定文件，不需要启动 Dashboard。
+
+```bash
+node "$ATLAS" routes "$ROOT"
+node "$ATLAS" register "$ROOT" --stream "$STREAM"
+```
+
+3. registered 表示已自动填补空位，unchanged 表示已经绑定。两者都会检查各线状态。confirm 表示发现旧主对话，尚未修改。向用户说明旧、新对话和工作线，请确认是否接续；若用户已经明确授权替换这一对对话，直接使用返回的 expected 作为 OLD_ID，再执行以下命令。
+
+```bash
+node "$ATLAS" register "$ROOT" --stream "$STREAM" --replace "$OLD_ID"
+```
+
+4. replaced 保留旧主对话历史、阶段绑定和通信记录。不会把未结消息转发给新对话。旧对话仍在运行、有后台任务、等待回答或状态不明时停止接续，不打断它。并发冲突先重新核对。不得通过删除旧绑定绕过保护。
+5. routes 中 auto、queue、steer 是此刻建议的投递方式，hold 暂缓。unbound、ambiguous 或 unavailable 表示缺绑定、冲突或不可读。只说明需要关注的异常，继续不依赖对方的工作。注册绝不发送测试消息。实际投递仍须有用户协作授权，并按 $agent-communication 重新核对。
+
 ## 同步一次有意义的变化
 
 1. 读取目标阶段、依赖、子任务、最近返工意见和实际证据。比较交接记录与产物，Thread 结束、代码提交和用户接受是三件事。没有变化就不写。
@@ -66,4 +87,4 @@ node "$ATLAS" check "$ROOT"
 
 - 保留原有 reviews、assessments、手工状态和证据。Agent 不代签人工验收，不用其他项目的结果或旧版本截图替代本轮证据。已明确的用户结论可注明来源与版本，但不伪造人工历史。当前工具不写 validated 或 rework。
 - planned 由 Atlas 计算可开始或等待，不能把 ready、waiting、running 写进 YAML。阶段已实现仍需区分技术验证与人工判断。具体状态见数据约定。
-- 主 Thread 负责长期交接，阶段单独绑定优先。切换对话不会改变工程身份。仅在用户要求时更换绑定。同步不启动 Thread、购买资源、上传文件、提交或推送。
+- 主 Thread 负责长期交接，阶段单独绑定优先。切换对话不会改变工程身份。授权开发的工作线空位可自动注册，替换既有绑定须用户明确同意。同步不启动 Thread、购买资源、上传文件、提交或推送。

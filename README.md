@@ -69,3 +69,9 @@ node ~/.agents/skills/agent-atlas/scripts/atlas.ts list
 [Agent Communication Skill](skills/agent-communication/SKILL.md) 由 T3 主对话调用。在 WSL 仓库根目录安装依赖后执行 `ln -sT "$PWD/skills/agent-communication" ~/.agents/skills/agent-communication`。需要带 node:sqlite 的 Node.js，已在 Node 26 验证。
 
 在已绑定主对话中输入「$agent-communication 请与另一条工作线只读核对接口差异，直接交换证据并汇总分歧，不改工程。」工具只准备参数并保存本机记录，实际投递由 Agent 通过 T3 MCP 完成。只查路由时使用 routes 和 probe。
+
+### 工作线自动注册
+
+在已授权开发的 T3 主对话中调用 `$agent-atlas`，Skill 会根据工作项和分工执行注册。没有主对话时自动登记。遇到已有绑定先确认接续，运行中或等待人工的旧对话不接管。只读开局不会注册。需要当前 T3 提供 T3CODE_THREAD_ID，且本机可执行 t3。此机制由 Agent 调用，不是创建对话时运行的后台钩子。
+
+只读查看全项目通信状态可执行 `node ~/.agents/skills/agent-atlas/scripts/atlas.ts routes "$ROOT"`。该命令不发送消息。
