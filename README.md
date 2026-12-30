@@ -75,3 +75,7 @@ node ~/.agents/skills/agent-atlas/scripts/atlas.ts list
 在已授权开发的 T3 主对话中调用 `$agent-atlas`，Skill 会根据工作项和分工执行注册。没有主对话时自动登记。遇到已有绑定先确认接续，运行中或等待人工的旧对话不接管。只读开局不会注册。需要当前 T3 提供 T3CODE_THREAD_ID，且本机可执行 t3。此机制由 Agent 调用，不是创建对话时运行的后台钩子。
 
 只读查看全项目通信状态可执行 `node ~/.agents/skills/agent-atlas/scripts/atlas.ts routes "$ROOT"`。该命令不发送消息。
+
+## 研发任务图
+
+工作线内点「研发任务」查看分支列表，点「研发依赖图」查看全屏图。只有登记了分支任务表的工作线才显示入口。橙线表示跨分支依赖。可按分支、优先级、关联验收阶段和可开始状态组合筛选。展开列表项可在全图定位，双击图中节点可查看标准、上游、下游和证据。详见[接入任务表](docs/research.md)。

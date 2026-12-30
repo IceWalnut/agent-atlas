@@ -1,3 +1,4 @@
+import { ResearchPage, useResearch } from './research-page.tsx'
 import { lazy, Suspense } from 'react'
 import { StreamMenu, Overview, Handoffs } from './streams.tsx'
 import { isPending, shortId, streamOf, stageStates, taskStates } from './roadmap.ts'
@@ -67,14 +68,29 @@ function Connections({ stages }: { stages: Task[] }): ReactElement {
 }
 const TaskPage = lazy(() => import('./task-page.tsx'))
 
+function researchRoute(project?:string):string | undefined {
+  const params = new URLSearchParams(location.hash.slice(1))
+  return params.get('project')===project ? params.get('research') ?? undefined : undefined
+}
+
 function taskRoute(project?:string):string | undefined {
   const params:URLSearchParams = new URLSearchParams(location.hash.slice(1))
   return params.get('project') === (project ?? 'atlas') ? params.get('tasks') ?? undefined : undefined
 }
 function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?: ReactElement, projectId?:string, saved?:(text:string) => void }): ReactElement {
   const [review, showReview] = useState<string>()
-  const [scope,setScope] = useState(() => plan.streams ? streamOf(taskRoute(projectId) ?? '') : '')
+  const [scope,setScope] = useState(() => plan.streams ? researchRoute(projectId) ?? streamOf(taskRoute(projectId) ?? '') : '')
   const line = plan.streams?.find(s => s.id === scope)
+  const [research,setResearch] = useState(()=>researchRoute(projectId))
+  const stream:string | undefined = plan.streams ? line?.id : 'main'
+  const work = useResearch(projectId,stream)
+  function openResearch(graph:boolean):void {
+    if (!projectId || !stream) return
+    origin.current = {y:window.scrollY,x:graphSection.current?.scrollLeft ?? 0,focus:null}
+    history.pushState({atlasTask:true},'','#'+new URLSearchParams({project:projectId,research:stream,view:graph?'graph':'list'}))
+    setResearch(stream)
+    window.scrollTo(0,0)
+  }
   const overview:boolean = !!plan.streams && !line && scope !== '*'
   const globalGraph:boolean = !!plan.streams && scope === '*'
   const belongs = (s:Stage):boolean => !line || streamOf(s.id) === line.id
@@ -91,8 +107,11 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
   useLayoutEffect(() => {
     function onHistory():void {
       const task:string | undefined = taskRoute(projectId)
+      const target = researchRoute(projectId)
+      setResearch(target)
+      if (target && plan.streams) setScope(target)
       setExpanded(task)
-      if (!task) requestAnimationFrame(() => {
+      if (!task && !target) requestAnimationFrame(() => {
         window.scrollTo(0,origin.current.y)
         if (graphSection.current) graphSection.current.scrollLeft = origin.current.x
         origin.current.focus?.focus({preventScroll:true})
@@ -105,6 +124,7 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
     if (history.state?.atlasTask) history.back()
     else {
       history.replaceState(null,'',location.pathname + location.search)
+      setResearch(undefined)
       setExpanded(undefined)
     }
   }
@@ -208,18 +228,22 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
     </div>
   }
   useLayoutEffect(() => {
-    if (!parent) return
+    if (!parent && !research) return
     function escape(event:KeyboardEvent):void {
       if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement)) back()
     }
     window.addEventListener('keydown',escape)
     return () => window.removeEventListener('keydown',escape)
-  },[parent])
+  },[parent,research])
   return <>
     {parent && <Suspense fallback={<p>正在布局子任务…</p>}>
       <TaskPage projectId={projectId} stage={parent} plan={plan} inherited={states.get(parent.id)!.waitingFor} labels={labels} back={back}/>
     </Suspense>}
-    <div className="shell" hidden={!!parent} onKeyDown={e => {
+    {research && projectId && (work?.tasks ?
+      <ResearchPage plan={plan} project={projectId} stream={research} tasks={work.tasks} labels={labels} back={back}
+        initialGraph={new URLSearchParams(location.hash.slice(1)).get('view')==='graph'}/> :
+      <div className="researchTop"><button onClick={back}>返回里程碑</button>{work?.error ?? (work ? '未配置研发任务' : '加载研发任务…')}</div>)}
+    <div className="shell" hidden={!!parent || !!research} onKeyDown={e => {
     if (e.key === 'Escape') {
       if (sidebar && matchMedia('(max-width: 980px)').matches) setSidebar(false)
       else setDetails(false)
@@ -261,6 +285,10 @@ function Board({ plan, controls, projectId, saved }: { plan: Roadmap, controls?:
         </div>}
         {overview ? <Overview plan={plan} go={go} rows={threads.all} review={openReview}/> : <>
         <h1>{line?.name ?? (globalGraph ? '全局依赖图' : '开发路线图')}</h1><p>{line?.goal ?? plan.goal}</p>
+        {work?.error && <p role="alert">研发任务读取失败 · {work.error}</p>}
+        {work?.tasks && <div className="researchEntry"><b>验收里程碑 · {stages.length}</b>
+          <button onClick={()=>openResearch(false)}><List/>研发任务 · {work.tasks.length}</button>
+          <button onClick={()=>openResearch(true)}><Network/>研发依赖图</button></div>}
         {globalGraph && <Handoffs plan={plan} go={go}/>}
         {stages.filter(s => s.validationIssue).map(s => <button key={s.id} className="notice" onClick={() => select(s.id)}>
           <OctagonAlert/><span>{s.id} · {s.validationIssue}</span><ChevronRight/>

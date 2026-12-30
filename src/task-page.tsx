@@ -1,3 +1,4 @@
+import type { ResearchTask } from './research.ts'
 import { useLayoutEffect, useEffect, useRef, useState, type ReactElement } from 'react'
 import { ReactFlow, ReactFlowProvider, Background, BaseEdge, MarkerType, Position,
   useReactFlow, type EdgeProps, type Edge, type Node } from '@xyflow/react'
@@ -5,11 +6,12 @@ import { ArrowLeft, ArrowRightLeft, ArrowUpDown, ExternalLink, Maximize, Minus, 
 import ELK, { type ElkPoint } from 'elkjs/lib/elk-api.js'
 import workerUrl from 'elkjs/lib/elk-worker.min.js?url'
 import { adjacent, card, layoutTasks } from './task-layout.ts'
-import { shortId, streamOf, taskStates, type DisplayStatus, type Roadmap, type Stage, type Task } from './roadmap.ts'
+import { readiness, shortId, streamOf, taskStates, type DisplayStatus, type Roadmap, type Stage, type Task } from './roadmap.ts'
 import '@xyflow/react/dist/style.css'
 import './task-page.css'
 
 type Props = {
+  research?:{tasks:ResearchTask[],colors:Map<string,string>,cross:boolean,selected:string,clear:()=>void}
   projectId?:string, plan: Roadmap, stage:Stage, inherited:string[], back:()=>void,
   labels:Record<DisplayStatus,string>
 }
@@ -20,17 +22,20 @@ const edgeTypes = { route:({data,style,markerEnd}:EdgeProps<Route>) =>
   <><BaseEdge path={data!.path} style={style} markerEnd={markerEnd}/>
     {data!.junctions.map((p,i) => <circle key={i} cx={p.x} cy={p.y} r={4} fill={style?.stroke}/>)}</> }
 
-function Canvas({projectId,plan,stage,inherited,back,labels}:Props):ReactElement {
+function Canvas({research,projectId,plan,stage,inherited,back,labels}:Props):ReactElement {
   const tasks:Task[] = stage.tasks!
-  const states = taskStates(plan,stage,inherited)
+  const all:Task[] = research?.tasks ?? tasks
+  const meta = new Map(research?.tasks.map(t=>[t.id,t]))
+  const states = research ? readiness(all) : taskStates(plan,stage,inherited)
   const [horizontal,setHorizontal] = useState(true)
-  const [selected,select] = useState('')
-  const [details,showDetails] = useState(false)
+  const [selected,select] = useState(research?.selected ?? '')
+  const [details,showDetails] = useState(!!research?.selected)
   const [focus,setFocus] = useState(false)
   const [query,search] = useState('')
   const current = tasks.find(t => t.id === selected)
-  const upstream:Task[] = tasks.filter(t => current?.dependsOn?.includes(t.id))
-  const downstream:Task[] = tasks.filter(t => t.dependsOn?.includes(selected))
+  const extra = meta.get(selected)
+  const upstream:Task[] = all.filter(t => current?.dependsOn?.includes(t.id))
+  const downstream:Task[] = all.filter(t => t.dependsOn?.includes(selected))
   const evidence:string = current?.evidence ?? ''
   const documentLink:string | undefined = projectId && /^[^\n]+\.md$/i.test(evidence) &&
     !evidence.startsWith('/') && !evidence.split('/').includes('..')
@@ -52,6 +57,7 @@ function Canvas({projectId,plan,stage,inherited,back,labels}:Props):ReactElement
     }).catch(cause => {if (active) setError(String(cause))})
     return () => { active = false }
   },[key])
+  const pendingLocation = useRef(research?.selected ?? '')
   const graph = layout?.key === key ? layout.graph : undefined
   function fit():void {
     const area = viewport.current
@@ -62,14 +68,14 @@ function Canvas({projectId,plan,stage,inherited,back,labels}:Props):ReactElement
     void setViewport({x:(area.clientWidth-width*scale)/2,y:(area.clientHeight-height*scale)/2,zoom:scale})
   }
   useLayoutEffect(() => {
-    const frame:number = requestAnimationFrame(fit)
+    if (!graph) return
     window.addEventListener('resize',fit)
-    return () => { cancelAnimationFrame(frame); window.removeEventListener('resize',fit) }
+    return () => window.removeEventListener('resize',fit)
   },[graph,setViewport])
   function locate(id:string):void {
     select(id)
     const node = graph?.nodes.find(n => n.task.id === id)
-    if (!node) { setFocus(false); return }
+    if (!node) { pendingLocation.current=id; setFocus(false); research?.clear(); return }
     void setCenter(node.position.x+card.width/2,node.position.y+card.height/2,{zoom:1.1,duration:220})
   }
   useLayoutEffect(() => {
@@ -87,29 +93,32 @@ function Canvas({projectId,plan,stage,inherited,back,labels}:Props):ReactElement
   function reset():void { showDetails(false); select(''); setFocus(false); search(''); fit() }
   const nodes:Node[] = (graph?.nodes ?? []).map(({task,position}) => {
     const tone:DisplayStatus = states.get(task.id)!.status
+    const branch = meta.get(task.id)
+    const color = branch && research?.colors.get(branch.group)
     const dim:boolean = (!!current && !related.has(task.id)) || (!!query && !matches.some(t=>t.id===task.id))
     return {id:task.id,position,width:card.width,height:card.height,
       targetPosition:horizontal ? Position.Left : Position.Top,sourcePosition:horizontal ? Position.Right : Position.Bottom,
       className:'taskNode'+(dim?' mutedNode':'')+(task.id===selected?' pickedNode':''),
       ariaLabel:task.id+' '+task.title+' '+labels[tone],
-      data:{label:<div className="taskFace" data-tone={tone} title={task.id+' · '+task.title+' · 双击查看详情'}>
-        <div><b>{task.id}</b><span>{labels[tone]}</span></div><strong>{task.title}</strong>
+      data:{label:<div className="taskFace" style={color ? {borderColor:color,backgroundColor:color+"10",backgroundImage:"none"} : undefined} data-tone={tone} title={task.id+' · '+task.title+' · 双击查看详情'}>
+        <div><b style={{color}}>{task.id}{branch && zoom>=0.65 ? " · "+branch.priority : ""}</b><span>{labels[tone]}</span></div><strong>{task.title}</strong>
       </div>}}
   })
   const edges:Route[] = (graph?.edges ?? []).map(({source,target,path,junctions},i) => {
-    const active:boolean = source===selected || target===selected
-    const color:string = active ? (target===selected ? '#2263dc' : '#8a45ca') : current ? '#e0e7f0' : '#96a8bf'
-    return {id:String(i),source,target,type:'route',data:{path,junctions},zIndex:active?2:0,
-      style:{stroke:color,strokeWidth:active?2:1},
+    const active:boolean = source===current?.id || target===current?.id
+    const crossing:boolean = !!research?.cross && meta.get(source)?.group!==meta.get(target)?.group
+    const color:string = active ? (target===selected ? '#2263dc' : '#8a45ca') : current ? '#e0e7f0' : crossing ? '#bf5812' : '#96a8bf'
+    return {className:crossing?'crossEdge':'',id:String(i),source,target,type:'route',data:{path,junctions},zIndex:active?2:0,
+      style:{stroke:color,strokeWidth:active?2:crossing?1.7:1},
       markerEnd:{type:MarkerType.ArrowClosed,color,width:13,height:13}}
   })
   const line = plan.streams?.find(s => s.id === streamOf(stage.id))
   return <div className="taskPage" aria-label="子任务依赖图">
-    <div className="taskHeading">
+    {!research && <div className="taskHeading">
       <button autoFocus onClick={back} aria-label="返回路线图"><ArrowLeft/>返回</button>
       <div><small>{plan.project} / {line && line.name+' / '}{shortId(stage.id)} · {tasks.length} 项子任务</small>
         <h1>{stage.title}</h1></div>
-    </div>
+    </div>}
     <div className="graphTools">
       <form onSubmit={e => {
         e.preventDefault()
@@ -135,7 +144,12 @@ function Canvas({projectId,plan,stage,inherited,back,labels}:Props):ReactElement
       const id:string | undefined = event.target.closest<HTMLElement>('.taskNode')?.dataset.id
       if (id) { event.preventDefault(); event.stopPropagation(); inspect(id) }
     }} ref={viewport} className={'taskViewport'+(zoom<0.33?' compactNodes tinyNodes':zoom<0.65?' compactNodes':'')}>
-      {error ? <p role="alert">依赖图布局失败 · {error}</p> : !graph ? <p role="status">正在排列任务…</p> : <ReactFlow nodes={nodes} edges={edges} edgeTypes={edgeTypes} onInit={fit} onMove={(_,view)=>setZoom(view.zoom)}
+      {error ? <p role="alert">依赖图布局失败 · {error}</p> : !graph ? <p role="status">正在排列任务…</p> : <ReactFlow nodes={nodes} edges={edges} edgeTypes={edgeTypes} onInit={()=>{
+        const target:string = pendingLocation.current
+        pendingLocation.current = ''
+        if (target && graph.nodes.some(n=>n.task.id===target)) locate(target)
+        else fit()
+      }} onMove={(_,view)=>setZoom(view.zoom)}
         minZoom={0.04} maxZoom={2.5} nodesDraggable={false} nodesConnectable={false} edgesFocusable={false}
         onNodeClick={(_,node)=>select(node.id)} onNodeDoubleClick={(_,node)=>inspect(node.id)}
         onPaneClick={()=>{showDetails(false);select('');setFocus(false)}} zoomOnDoubleClick={false} deleteKeyCode={null}>
@@ -159,13 +173,15 @@ function Canvas({projectId,plan,stage,inherited,back,labels}:Props):ReactElement
             {downstream.map(t=><button key={t.id} onClick={()=>locate(t.id)}>{t.id}　{t.title}</button>)}</div>
           <div><b>待验收的依赖</b>
             <p>{states.get(current.id)!.waitingFor.join('、') || '无'}</p>
+            {extra && <><b>{extra.priority} · {extra.progress} · {extra.milestones.join('、')}</b><p>{extra.acceptance}</p>
+              <a href={'#'+new URLSearchParams({project:projectId!,doc:extra.source})} target="_blank" rel="noreferrer">分支文档 ↗</a></>}
             <b>任务证据</b>
             {documentLink ? <a href={documentLink} target="_blank" rel="noreferrer">{evidence} <ExternalLink/></a>
               : <p>{evidence || '暂无记录'}</p>}
           </div>
         </div>}
       </> : <><span>拖动画布平移 · 滚轮或双指缩放 · 单击高亮依赖 · 双击展开详情</span>
-        <small>阶段验收　{stage.acceptance}</small></>}
+        <small>{research ? (research.cross ? '橙线表示跨分支依赖 · ' : '') : '阶段验收　'}{stage.acceptance}</small></>}
     </div>
   </div>
 }

@@ -130,10 +130,13 @@ stages:
       - { id: M9.8, title: 主对话空位注册、接续保护和跨线探测, status: implemented, evidence: tests/registration.test.ts }
   - id: M10
     title: 独立研发任务图
-    status: in_progress
+    status: implemented
+    evidence: tests/research.test.ts 和眼部完整系统 6 分支、36 个任务、53 条依赖的浏览器检查。
+    artifacts:
+      - {title: 任务表接入说明, type: markdown, path: docs/research.md}
     dependsOn: [M8]
     outcome: 从 Markdown 分支任务表生成研发图，独立于里程碑验收。
     acceptance: 能追踪跨分支前置、筛选优先级、查看证据，更新任务不改变验收记录。
     tasks:
       - { id: M10.1, title: 任务表解析与 Skill 校验, status: implemented }
-      - { id: M10.2, title: 分支列表和交互式依赖图, status: in_progress }
+      - { id: M10.2, title: 分支列表和交互式依赖图, status: implemented }

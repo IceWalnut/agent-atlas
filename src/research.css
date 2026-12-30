@@ -1,0 +1,42 @@
+.researchPage { display:flex; flex-direction:column; height:100dvh; background:#f6f8fc }
+.researchTop,.researchFilters,.researchEntry,.taskLinks { display:flex; align-items:center; flex-wrap:wrap; gap:9px }
+.researchEntry { margin-top:18px; font-size:13px }
+.researchEntry b { margin-right:5px }
+.researchTop,.researchFilters { background:white; border-bottom:1px solid var(--line); padding:11px 20px }
+.researchTop b { font-size:17px }
+.researchTop .switch { margin-left:auto }
+.researchTop>button,.researchEntry button,.taskLinks button,.researchFilters button[aria-pressed=true] { background:#e8efff; color:#2456bd }
+.researchFilters select,.researchFilters button { font:inherit; font-size:13px; padding:7px 10px; border:1px solid var(--line); border-radius:7px; background:white; color:#394960; max-width:100% }
+.researchFilters button:hover,.researchEntry button:hover {background:#dbe8ff}
+.researchList { overflow:auto; padding:18px max(14px,calc((100% - 1120px)/2)) }
+.researchPage .taskPage { flex:1; min-height:0 }
+.researchPage .taskBrief { overflow-wrap:anywhere }
+.branch { background:white; margin-bottom:15px; border:1px solid var(--line); border-radius:11px; overflow:hidden }
+.branch summary { padding:12px 17px; cursor:pointer }
+.branch>summary { background:linear-gradient(90deg,#f0f4fe,white); font-size:15px }
+.researchRow { border-top:1px solid var(--line) }
+.researchRow summary { display:grid; grid-template-columns:65px 1fr 48px 118px 22%; align-items:center; gap:8px }
+.researchRow summary:hover,.researchRow[open] summary { background:#f3f7ff }
+.researchRow summary b:before { content:'› '; color:#78859b }
+.researchRow[open] summary b:before { content:'⌄ ' }
+.researchRow>div { padding:14px 22px; font-size:13px; line-height:1.85 }
+.researchRow .crossRef { color:#ac4c05; font-weight:600 }
+.taskLinks { margin-top:12px; gap:16px }
+.taskLinks a { color:#265abc;text-decoration:none }
+.taskLinks svg { width:13px;vertical-align:middle }
+@media(max-width:740px) {
+  .researchTop,.researchFilters { padding:7px 9px; gap:5px;font-size:12px }
+  .researchTop b { font-size:14px }
+  .researchTop small { order:4;width:100% }
+  .researchFilters select,.researchFilters button,.researchTop button { font-size:12px; padding:5px }
+  .researchRow summary { padding:10px;grid-template-columns:48px 1fr 25px; font-size:13px }
+  .researchRow summary span:last-child { grid-column:2/-1 }
+  .researchRow summary span:nth-child(4) { grid-column:1/2;font-size:11px }
+  .researchPage .taskFooter.expandedFooter { max-height:30dvh }
+  .researchFilters select { max-width:40% }
+}
+.researchPage .taskFace { color:var(--ink) }
+.researchPage .taskFace.rework { color:var(--ink) }
+.researchPage .graphTools { padding-block:5px }
+.researchPage .taskViewport .taskFace[data-tone=rework] { background:#fff3f5 !important }
+.researchPage .taskBrief a { display:inline-block; margin-bottom:6px }
