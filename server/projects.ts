@@ -86,7 +86,7 @@ export async function snapshot(root: string, document: string, preferPlan = fals
   }
   if (await realpath(root) !== root) throw Error('项目目录已变更，请重新添加')
   let roadmap: string | null = null
-  try { roadmap = (await workspace(root)).roadmap }
+  try { roadmap = (await workspace(root,warnings)).roadmap }
   catch (error) {
     warnings.push('读取路线图失败：' + String(error))
   }

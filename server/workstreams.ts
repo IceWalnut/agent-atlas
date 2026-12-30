@@ -58,7 +58,7 @@ export function compose(config:string, dependencies:string, lines:Line[]):string
   return output
 }
 
-export async function workspace(root:string) {
+export async function workspace(root:string, warnings?:string[]) {
   const config:string | undefined = await optional(root,manifestFile)
   const main:string | undefined = await optional(root,mainFile)
   if (config === undefined) {
@@ -68,9 +68,39 @@ export async function workspace(root:string) {
   const manifest = projectManifest.parse(parse(config))
   if (!main || manifest.streams[0].id !== 'main') throw Error('首条工作线必须为 main，且需存在主线路线图')
   const dependencies:string = await optional(root,'.atlas/dependencies.yaml') ?? '[]'
-  const lines:Line[] = await Promise.all(manifest.streams.map(async entry => {
+  const loaded = await Promise.all(manifest.streams.map(async entry => {
     const filename:string = entry.id === 'main' ? mainFile : '.atlas/workstreams/'+entry.id+'/roadmap.yaml'
-    return {id:entry.id, filename, source:entry.id === 'main' ? main : await atlasFile(root,filename)}
+    const source:string | undefined = entry.id === 'main' ? main : await optional(root,filename)
+    if (source === undefined) {
+      if (!warnings) throw Error('工作线路线图尚未创建：'+filename)
+      warnings.push(entry.name+' · 等待 '+filename+'，文件就绪后自动加载。')
+      return undefined
+    }
+    return {id:entry.id, filename, source}
   }))
+  const lines:Line[] = loaded.filter((row):row is Line => row !== undefined)
+  if (loaded.length !== lines.length) {
+    const missing:Set<string> = new Set(manifest.streams.filter((_,i) => !loaded[i]).map(s => s.id))
+    const available = manifest.streams.filter(s => !missing.has(s.id))
+    const links = handoffs.parse(parse(dependencies))
+    const visible = links.filter(link => !missing.has(streamOf(link.from)) && !missing.has(streamOf(link.to)))
+    const partialConfig:string = JSON.stringify({...manifest,streams:available})
+    const partialDependencies:string = JSON.stringify(visible)
+    // Never turn a missing prerequisite into a ready milestone. Only project the
+    // block onto the read model, leaving source files and review records intact.
+    const projected:Line[] = lines.map(line => {
+      const gates = links.filter(link => link.kind === 'hard' && missing.has(streamOf(link.from)) && streamOf(link.to) === line.id)
+      if (!gates.length) return line
+      const local = localSchema.parse(parse(line.source))
+      for (const gate of gates) {
+        const stage = local.stages.find(s => line.id+'/'+s.id === gate.to)
+        if (!stage) throw Error('跨线交接引用无效：'+gate.title)
+        stage.status = 'blocked'
+        stage.note = '等待上游路线图 '+gate.from+'。'+(stage.note ?? '')
+      }
+      return {...line,source:JSON.stringify(local)}
+    })
+    return {lines,roadmap:compose(partialConfig,partialDependencies,projected),multi:true,config,dependencies}
+  }
   return {lines,roadmap:compose(config,dependencies,lines),multi:true,config,dependencies}
 }

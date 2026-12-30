@@ -157,10 +157,16 @@ function Workspace({ project, picker, renderBoard }: {
     {plan && <button onClick={() => setReading(board)}>{board ? <FileText/> : <MapIcon/>}{board ? '文档' : '路线图'}</button>}
     <button aria-label="刷新项目" disabled={loading} onClick={() => refresh(n => n + 1)}><RefreshCw/></button>
   </div>
-  if (board && plan) return renderBoard(plan, controls, project.id, text => {
-    setData(prev => prev && { ...prev,roadmap:text })
-    refresh(n => n+1)
-  })
+  if (board && plan) return <>
+    {warnings.length > 0 && <div className="pendingStreams" role="status">
+      {warnings.map(message => <div key={message}>{message}</div>)}
+      <small>仅显示已加载的工作线，暂缓验收写入。</small>
+    </div>}
+    {renderBoard(plan, controls, project.id, text => {
+      setData(prev => prev && { ...prev,roadmap:text })
+      refresh(n => n+1)
+    })}
+  </>
   return <div className="reader"><header>{controls}</header>
     <main>
     {error ? <p role="alert">{error}</p> : !data || (loading && reading) ? <p>正在加载…</p> : <>

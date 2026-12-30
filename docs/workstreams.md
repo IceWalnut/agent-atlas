@@ -4,7 +4,9 @@
 
 ## 从已有项目开始
 
-保留主线 .atlas/roadmap.yaml。先建 .atlas/workstreams/skin-assets/roadmap.yaml，再添加交接关系，最后写 .atlas/project.yaml 启用。只有主线的旧项目无需调整。每份路线图使用相同的 project，各自维护 goal、next 和 stages。材料路径仍从项目根计算。迁移前备份原文件，移动阶段时保留任务、证据和人工记录，并同步修改所有依赖。
+保留主线 .atlas/roadmap.yaml。先建 .atlas/workstreams/skin-assets/roadmap.yaml，再写 .atlas/project.yaml 启用，最后添加交接关系。只有主线的旧项目无需调整。每份路线图使用相同的 project，各自维护 goal、next 和 stages。材料路径仍从项目根计算。迁移前备份原文件，移动阶段时保留任务、证据和人工记录，并同步修改所有依赖。
+
+新增专项时，先准备该线的路线图，再登记工作线，最后添加涉及它的交接。如果清单先写入而专项路线图暂缺，Atlas 会提示缺少的文件，保留其余工作线供浏览。缺失上游的强依赖显示受阻。文件齐备后自动刷新。验收写入和 Skill 同步要求所有工作线就绪。
 
 项目清单示例
 

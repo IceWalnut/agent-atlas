@@ -94,6 +94,7 @@ stages:
   - id: M8
     title: 多工作线协作
     status: implemented
+    note: 新增专项路线图尚未落盘时仍可浏览已加载工作线，保留强依赖限制并自动恢复。
     dependsOn: [M2]
     outcome: 同一项目分线维护计划、交接、对话和验收记录。
     acceptance: 分线更新互不覆盖，旧项目可用，专项交付可在主线追溯。

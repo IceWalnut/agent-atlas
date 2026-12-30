@@ -29,9 +29,9 @@ export async function inspectArtifact(root:string, artifact:Artifact) {
   return { path, mime, downloadOnly:artifact.type === 'html' && info.size > 2097152n, version:[info.size,info.mtimeNs,info.ctimeNs].join(':') }
 }
 
-export async function reviewState(root:string, id:string) {
+export async function reviewState(root:string, id:string, writingReview = false) {
   if (await realpath(root) !== root) throw Error('项目路径已改变')
-  const data = await workspace(root)
+  const data = await workspace(root,writingReview ? undefined : [])
   const line = data.lines.find(row => row.id === (data.multi ? streamOf(id) : 'main'))
   if (!line || !data.roadmap) throw Error('工作线或路线图不存在')
   const {source,filename} = line
@@ -64,7 +64,7 @@ export async function saveReview(root:string, input:unknown): Promise<string> {
   if (writing.has(root)) throw Error('该项目正在保存，请刷新后重试')
   writing.add(root)
   try {
-    const {source, plan, stage, files, revision, filename, position, data} = await reviewState(root,action.stage)
+    const {source, plan, stage, files, revision, filename, position, data} = await reviewState(root,action.stage,true)
     if (action.revision !== revision) throw Error('阶段或材料已变更，请重新核对')
     const checks: string[] = criteria(stage)
     const checked: string[] = checks.filter((_,i) => action.checked.includes(i))
@@ -92,7 +92,7 @@ export async function saveReview(root:string, input:unknown): Promise<string> {
     const temp: string = target + '.' + randomUUID()
     await writeFile(temp,updated,{flag:'wx',mode:(await lstat(target)).mode})
     try {
-      const latest = await reviewState(root,action.stage)
+      const latest = await reviewState(root,action.stage,true)
       if (source !== latest.source || latest.revision !== revision || latest.data.roadmap !== data.roadmap) throw Error('保存时项目发生变化，请刷新后重试')
       await rename(temp,target)
     } catch (cause) {
